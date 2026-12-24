@@ -1,0 +1,39 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getState, mutateState } from "@/lib/store";
+
+export async function GET(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const client = getState().clients.find((c) => c.id === id);
+  if (!client) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json(client);
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const body = await req.json().catch(() => ({}));
+  const updated = mutateState((s) => {
+    const idx = s.clients.findIndex((c) => c.id === id);
+    if (idx === -1) return null;
+    s.clients[idx] = { ...s.clients[idx], ...body, id };
+    return s.clients[idx];
+  });
+  if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  return NextResponse.json(updated);
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  mutateState((s) => {
+    s.clients = s.clients.filter((c) => c.id !== id);
+  });
+  return NextResponse.json({ ok: true });
+}

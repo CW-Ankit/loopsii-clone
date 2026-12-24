@@ -1,0 +1,54 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getState, logActivity, mutateState } from "@/lib/store";
+import { makeToken } from "@/lib/utils";
+
+export async function GET(req: NextRequest) {
+  const projectId = req.nextUrl.searchParams.get("projectId");
+  const tasks = getState().tasks;
+  return NextResponse.json(
+    projectId ? tasks.filter((t) => t.projectId === projectId) : tasks
+  );
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const title = String(body?.title ?? "").trim();
+  const projectId = String(body?.projectId ?? "").trim();
+  if (!title) {
+    return NextResponse.json({ error: "Task title is required" }, { status: 400 });
+  }
+  const task = mutateState((s) => {
+    const resolvedProjectId = projectId || s.projects[0]?.id || "";
+    const item = {
+      id: makeToken("task"),
+      projectId: resolvedProjectId,
+      phaseId: body?.phaseId || null,
+      title,
+      description: String(body?.description ?? ""),
+      status: (body?.status ?? "todo") as
+        | "backlog"
+        | "todo"
+        | "in_progress"
+        | "review"
+        | "done",
+      priority: (body?.priority ?? "medium") as "low" | "medium" | "high" | "urgent",
+      dueDate: String(body?.dueDate ?? ""),
+      estimatedMinutes: Number(body?.estimatedMinutes ?? 60),
+      isChangeRequest: Boolean(body?.isChangeRequest),
+      clientVisible: body?.clientVisible !== false,
+      position: s.tasks.length,
+      createdAt: new Date().toISOString(),
+    };
+    s.tasks.unshift(item);
+    const proj = s.projects.find((p) => p.id === resolvedProjectId);
+    logActivity(s, {
+      projectId: resolvedProjectId || null,
+      verb: item.isChangeRequest ? "logged change request" : "created task",
+      targetType: "task",
+      targetTitle: item.title,
+      href: proj ? `/projects/${proj.slug}/tasks` : "/tasks",
+    });
+    return item;
+  });
+  return NextResponse.json(task, { status: 201 });
+}
