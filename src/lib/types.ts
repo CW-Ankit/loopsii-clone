@@ -102,6 +102,19 @@ export interface Milestone {
   completed: boolean;
 }
 
+export interface TaskSubtask {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface TaskComment {
+  id: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface Task {
   id: string;
   projectId: string;
@@ -115,6 +128,8 @@ export interface Task {
   isChangeRequest: boolean;
   clientVisible: boolean;
   position: number;
+  subtasks?: TaskSubtask[];
+  comments?: TaskComment[];
   createdAt: string;
 }
 

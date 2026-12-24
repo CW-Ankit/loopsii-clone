@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, mutateState } from "@/lib/store";
-import { formatCurrency, makeToken } from "@/lib/utils";
+import { getState, logActivity, mutateState } from "@/lib/store";
+import { formatCurrency, makeToken, slugify } from "@/lib/utils";
+import type { TaskStatus } from "@/lib/types";
 
 const TOOLS = [
   {
@@ -13,9 +14,40 @@ const TOOLS = [
     },
   },
   {
+    name: "list_clients",
+    description: "List all clients in the workspace.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "create_client",
+    description: "Create a new client profile.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        company: { type: "string" },
+        email: { type: "string" },
+      },
+      required: ["name"],
+    },
+  },
+  {
     name: "list_projects",
     description: "List all active projects in the workspace.",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "create_project",
+    description: "Create a new project.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        clientId: { type: "string" },
+        description: { type: "string" },
+      },
+      required: ["name"],
+    },
   },
   {
     name: "list_tasks",
@@ -42,8 +74,36 @@ const TOOLS = [
     },
   },
   {
+    name: "update_task_status",
+    description: "Move a task to backlog, todo, in_progress, review, or done.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string" },
+        status: { type: "string" },
+      },
+      required: ["taskId", "status"],
+    },
+  },
+  {
+    name: "start_timer",
+    description: "Start the live workspace focus timer for a project/task.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        projectId: { type: "string" },
+        description: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "stop_timer",
+    description: "Stop the running timer and save it as a billable time entry.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "get_meeting_notes",
-    description: "Read summaries, action items, and transcripts for recent meetings.",
+    description: "Read summaries, action items, pre-meeting briefs, and transcripts.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -56,7 +116,7 @@ const TOOLS = [
 export async function GET() {
   return NextResponse.json({
     name: "loopsii-mcp",
-    version: "1.0.0",
+    version: "1.1.0",
     transport: "streamable-http",
     tools: TOOLS,
   });
@@ -80,7 +140,7 @@ export async function POST(req: NextRequest) {
       result: {
         protocolVersion: "2025-03-26",
         capabilities: { tools: {} },
-        serverInfo: { name: "loopsii-mcp", version: "1.0.0" },
+        serverInfo: { name: "loopsii-mcp", version: "1.1.0" },
       },
     });
   }
@@ -110,9 +170,59 @@ export async function POST(req: NextRequest) {
         };
         break;
       }
+      case "list_clients":
+        payload = state.clients;
+        break;
+      case "create_client": {
+        payload = mutateState((s) => {
+          const item = {
+            id: makeToken("cli"),
+            name: String(args.name),
+            company: String(args.company ?? args.name),
+            email: String(args.email ?? ""),
+            phone: "",
+            website: "",
+            status: "active" as const,
+            color: "#c4f041",
+            notes: "Created via MCP",
+            hourlyRateCents: s.workspace.defaultHourlyRateCents,
+            createdAt: new Date().toISOString(),
+          };
+          s.clients.unshift(item);
+          logActivity(s, { verb: "created client via MCP", targetType: "client", targetTitle: item.company });
+          return item;
+        });
+        break;
+      }
       case "list_projects":
         payload = state.projects;
         break;
+      case "create_project": {
+        payload = mutateState((s) => {
+          const name = String(args.name);
+          const now = new Date();
+          const item = {
+            id: makeToken("proj"),
+            clientId: args.clientId ? String(args.clientId) : s.clients[0]?.id ?? null,
+            name,
+            slug: slugify(name) || makeToken("proj"),
+            description: String(args.description ?? "Created via MCP"),
+            status: "active" as const,
+            color: "#bce6fa",
+            billingType: "hourly" as const,
+            budgetCents: 500000,
+            hourlyRateCents: s.workspace.defaultHourlyRateCents,
+            startDate: now.toISOString().slice(0, 10),
+            dueDate: new Date(now.getTime() + 30 * 86_400_000).toISOString().slice(0, 10),
+            portalEnabled: true,
+            createdAt: now.toISOString(),
+          };
+          s.projects.unshift(item);
+          logActivity(s, { projectId: item.id, verb: "created project via MCP", targetType: "project", targetTitle: item.name });
+          return item;
+        });
+        break;
+      }
       case "list_tasks":
         payload = state.tasks.filter(
           (t) =>
@@ -142,11 +252,57 @@ export async function POST(req: NextRequest) {
         });
         break;
       }
+      case "update_task_status": {
+        payload = mutateState((s) => {
+          const idx = s.tasks.findIndex((t) => t.id === args.taskId);
+          if (idx === -1) return { error: "Task not found" };
+          s.tasks[idx] = { ...s.tasks[idx], status: String(args.status) as TaskStatus };
+          return s.tasks[idx];
+        });
+        break;
+      }
+      case "start_timer": {
+        payload = mutateState((s) => {
+          s.activeTimer = {
+            projectId: String(args.projectId ?? s.projects[0]?.id ?? ""),
+            taskId: null,
+            description: String(args.description ?? "MCP focus session"),
+            startedAt: new Date().toISOString(),
+          };
+          return s.activeTimer;
+        });
+        break;
+      }
+      case "stop_timer": {
+        payload = mutateState((s) => {
+          if (!s.activeTimer) return { message: "No active timer running" };
+          const started = new Date(s.activeTimer.startedAt);
+          const ended = new Date();
+          const entry = {
+            id: makeToken("te"),
+            projectId: s.activeTimer.projectId,
+            taskId: s.activeTimer.taskId,
+            description: s.activeTimer.description,
+            startedAt: started.toISOString(),
+            endedAt: ended.toISOString(),
+            durationSeconds: Math.max(60, Math.floor((ended.getTime() - started.getTime()) / 1000)),
+            billable: true,
+            invoicedId: null,
+            hourlyRateCents: s.workspace.defaultHourlyRateCents,
+            createdAt: ended.toISOString(),
+          };
+          s.timeEntries.unshift(entry);
+          s.activeTimer = null;
+          return entry;
+        });
+        break;
+      }
       case "get_meeting_notes":
         payload = state.meetings.map((m) => ({
           id: m.id,
           title: m.title,
           status: m.status,
+          brief: m.brief,
           summary: m.summary,
           actionItems: m.actionItems,
           transcript: m.transcript,

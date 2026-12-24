@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logActivity, mutateState } from "@/lib/store";
+import { makeToken } from "@/lib/utils";
 
 export async function PATCH(
   req: NextRequest,
@@ -11,17 +12,54 @@ export async function PATCH(
     const idx = s.tasks.findIndex((t) => t.id === id);
     if (idx === -1) return null;
     const prev = s.tasks[idx];
-    s.tasks[idx] = { ...prev, ...body, id };
-    if (body?.status && body.status !== prev.status) {
+    const next = { ...prev };
+
+    // Handle subtask & comment mutations cleanly
+    if (body?.addSubtask) {
+      next.subtasks = [
+        ...(prev.subtasks ?? []),
+        { id: makeToken("sub"), title: String(body.addSubtask), done: false },
+      ];
+    } else if (body?.toggleSubtaskId) {
+      next.subtasks = (prev.subtasks ?? []).map((st) =>
+        st.id === body.toggleSubtaskId ? { ...st, done: !st.done } : st
+      );
+    } else if (body?.removeSubtaskId) {
+      next.subtasks = (prev.subtasks ?? []).filter(
+        (st) => st.id !== body.removeSubtaskId
+      );
+    } else if (body?.addComment) {
+      next.comments = [
+        ...(prev.comments ?? []),
+        {
+          id: makeToken("cmt"),
+          authorName: String(body.authorName ?? s.user.name),
+          body: String(body.addComment),
+          createdAt: new Date().toISOString(),
+        },
+      ];
       logActivity(s, {
-        projectId: s.tasks[idx].projectId,
-        verb: `moved task to ${String(body.status).replace("_", " ")}`,
+        projectId: prev.projectId,
+        verb: "commented on task",
         targetType: "task",
-        targetTitle: s.tasks[idx].title,
+        targetTitle: prev.title,
         href: "/tasks",
       });
+    } else {
+      Object.assign(next, body, { id });
+      if (body?.status && body.status !== prev.status) {
+        logActivity(s, {
+          projectId: next.projectId,
+          verb: `moved task to ${String(body.status).replace("_", " ")}`,
+          targetType: "task",
+          targetTitle: next.title,
+          href: "/tasks",
+        });
+      }
     }
-    return s.tasks[idx];
+
+    s.tasks[idx] = next;
+    return next;
   });
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(updated);
