@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* ─── Self-hosted Loopsii Fonts (pulled from loopsii.com) ─── */
+@font-face {
+  font-family: "Saans VF";
+  src: url("/fonts/SaansVF.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caveat VF";
+  src: url("/fonts/CaveatVF.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/GeistMono-1.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/GeistMono-2.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ─── Loopsii Design System Tokens ─── */
+:root {
+  --font-title: "Saans VF", Arial, sans-serif;
+  --font-body: "Saans VF", Arial, sans-serif;
+  --font-hand: "Caveat VF", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Brand Palette */
+  --color-main: #c4f041;
+  --color-lime-light: #e0f661;
+  --color-coral: #fa8e66;
+  --color-apricot: #f3bd77;
+  --color-sky: #bce6fa;
+  --color-steel: #9ec3d5;
+  --color-sage: #aac2aa;
+  --color-grey: #f0f0f0;
+  --color-dark-grey: #c5c5c5;
+  --color-black: #000000;
+  --color-white: #ffffff;
+
+  /* App Surface Tokens */
+  --app-bg: #f6f6f4;
+  --app-surface: #ffffff;
+  --app-surface-subtle: #fafaf8;
+  --app-surface-hover: #f2f2ee;
+  --app-border: #e7e7e2;
+  --app-border-strong: #d4d4cc;
+  --app-ink: #111111;
+  --app-ink-muted: #66665f;
+  --app-ink-subtle: #8f8f86;
+
+  /* Easing */
+  --ease: 0.8s cubic-bezier(0.84, 0, 0.16, 1);
+  --fast-ease: 0.6s cubic-bezier(0.84, 0, 0.16, 1);
+  --smooth: cubic-bezier(0.76, 0, 0.24, 1);
+  --color-ease: 0.4s ease-out;
+}
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-hand: var(--font-hand);
+  --font-mono: var(--font-mono);
+  --color-lime-main: #c4f041;
+  --color-lime-light: #e0f661;
+  --color-coral: #fa8e66;
+  --color-apricot: #f3bd77;
+  --color-sky: #bce6fa;
+  --color-steel: #9ec3d5;
+  --color-sage: #aac2aa;
+}
+
+html,
+body {
+  font-family: var(--font-body);
+  color: var(--app-ink);
+  background: var(--color-white);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d8d8d0;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #bebeb4;
+}
+
+/* Invoice / Document Print Styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}
