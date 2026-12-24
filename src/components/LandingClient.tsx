@@ -6,12 +6,7 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  Clock,
-  FileText,
-  Mic,
   Sparkles,
-  Users,
-  Video,
 } from "lucide-react";
 
 const TESTIMONIALS = [
@@ -262,27 +257,24 @@ export function LandingClient() {
 
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            { icon: Clock, title: "Know where your money stands", desc: "Track billable hours, spot overdue invoices instantly, and compare against monthly goals.", bg: "bg-[#c4f041]/25" },
-            { icon: Users, title: "Keep clients in the loop", desc: "Share one crisp portal link for approvals, files, timelines, and signed agreements.", bg: "bg-[#bce6fa]/30" },
-            { icon: Video, title: "Zero meeting bots", desc: "Record calls and walkthroughs cleanly without an awkward Notetaker joining the room.", bg: "bg-[#f3bd77]/30" },
-            { icon: FileText, title: "Make sure extra work gets counted", desc: "Flag change requests straight from calls and issue one-click approval agreements.", bg: "bg-[#fa8e66]/20" },
-            { icon: Sparkles, title: "Put your AI to work", desc: "Built-in Ask Loopsii plus a live MCP endpoint for Claude, ChatGPT, Codex & Cursor.", bg: "bg-[#aac2aa]/30" },
-            { icon: Mic, title: "Talk instead of typing", desc: "Dictate commands, notes, and recaps hands-free directly from the top bar.", bg: "bg-[#f0f0f0]" },
-          ].map((h) => {
-            const Icon = h.icon;
-            return (
-              <div
-                key={h.title}
-                className={`rounded-3xl border border-black/5 p-6 space-y-3 ${h.bg}`}
-              >
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-xs">
-                  <Icon className="h-5 w-5 text-black" />
-                </span>
-                <h3 className="text-lg font-semibold tracking-[-0.02em]">{h.title}</h3>
-                <p className="text-sm text-[#3d3d37] leading-relaxed">{h.desc}</p>
-              </div>
-            );
-          })}
+            { svg: "/dashboard/invoice-paper.svg", title: "Know where your money stands", desc: "Track billable hours, spot overdue invoices instantly, and compare against monthly goals.", bg: "bg-[#c4f041]/25" },
+            { svg: "/highlights/icon-message.svg", title: "Keep clients in the loop", desc: "Share one crisp portal link for approvals, files, timelines, and signed agreements.", bg: "bg-[#bce6fa]/30" },
+            { svg: "/dashboard/timer-circle.svg", title: "Zero meeting bots", desc: "Record calls and walkthroughs cleanly without an awkward Notetaker joining the room.", bg: "bg-[#f3bd77]/30" },
+            { svg: "/highlights/icon-pencil.svg", title: "Make sure extra work gets counted", desc: "Flag change requests straight from calls and issue one-click approval agreements.", bg: "bg-[#fa8e66]/20" },
+            { svg: "/highlights/icon-gear-ask.svg", title: "Put your AI to work", desc: "Built-in Ask Loopsii plus a live MCP endpoint for Claude, ChatGPT, Codex & Cursor.", bg: "bg-[#aac2aa]/30" },
+            { svg: "/highlights/icon-mic.svg", title: "Talk instead of typing", desc: "Dictate commands, notes, and recaps hands-free directly from the top bar.", bg: "bg-[#f0f0f0]" },
+          ].map((h) => (
+            <div
+              key={h.title}
+              className={`rounded-3xl border border-black/5 p-6 space-y-3 ${h.bg}`}
+            >
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-xs">
+                <img src={h.svg} alt="" className="h-5 w-5" />
+              </span>
+              <h3 className="text-lg font-semibold tracking-[-0.02em]">{h.title}</h3>
+              <p className="text-sm text-[#3d3d37] leading-relaxed">{h.desc}</p>
+            </div>
+          ))}
         </div>
       </section>
 
