@@ -31,3 +31,6 @@ next-env.d.ts
 
 # Local prototype data
 /data
+
+# Netlify
+.netlify
