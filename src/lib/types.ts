@@ -173,6 +173,13 @@ export interface Invoice {
   createdAt: string;
 }
 
+export interface DocumentLineItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+}
+
 export interface DocumentItem {
   id: string;
   projectId: string | null;
@@ -182,11 +189,23 @@ export interface DocumentItem {
   content: string;
   status: DocumentStatus;
   amountCents: number;
+  lineItems?: DocumentLineItem[];
   clientVisible: boolean;
   signedBy: string | null;
   signedAt: string | null;
   signatureDataUrl: string | null;
+  signatureHash?: string | null;
   updatedAt: string;
+  createdAt: string;
+}
+
+export interface DeliverableVersion {
+  id: string;
+  version: string;
+  url: string;
+  fileName: string;
+  fileDataUrl?: string;
+  note: string;
   createdAt: string;
 }
 
@@ -197,10 +216,37 @@ export interface Deliverable {
   description: string;
   url: string;
   fileName: string;
+  fileDataUrl?: string;
+  versions?: DeliverableVersion[];
   status: DeliverableStatus;
   feedback: string;
   clientVisible: boolean;
   createdAt: string;
+}
+
+export type DealStage = "lead" | "discovery" | "proposal" | "negotiation" | "won" | "lost";
+
+export interface DealItem {
+  id: string;
+  clientId: string | null;
+  title: string;
+  company: string;
+  valueCents: number;
+  probability: number;
+  stage: DealStage;
+  expectedClose: string;
+  notes: string;
+  createdAt: string;
+}
+
+export interface PendingMcpConfirmation {
+  token: string;
+  toolName: string;
+  summary: string;
+  args: Record<string, unknown>;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  resolvedAt?: string;
 }
 
 export interface MeetingActionItem {
@@ -322,4 +368,6 @@ export interface LoopsiiState {
   glossaryTerms: GlossaryTerm[];
   apiKeys: ApiKeyItem[];
   connectors: MockConnector[];
+  deals?: DealItem[];
+  pendingConfirmations?: PendingMcpConfirmation[];
 }

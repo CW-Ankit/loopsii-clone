@@ -62,7 +62,7 @@ export default function SettingsPage() {
         const [title, priority] = l.split(",").map((x) => x.trim());
         return { title, priority };
       });
-    await fetch("/api/settings", {
+    const res = await fetch("/api/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -70,8 +70,47 @@ export default function SettingsPage() {
         importProjectId: state.projects[0]?.id,
       }),
     });
+    const data = await res.json().catch(() => ({}));
     await refresh();
-    notify(`Imported ${rows.length} task(s)`, "success");
+    const added = data?.importResult?.added ?? rows.length;
+    const skipped = data?.importResult?.skipped ?? 0;
+    notify(`Imported ${added} task(s), skipped ${skipped} duplicate(s)`, "success");
+  };
+
+  const exportBackupJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      clients: state.clients,
+      tasks: state.tasks,
+      meetings: state.meetings,
+      timeEntries: state.timeEntries,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "loopsii-workspace-backup.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Downloaded workspace JSON backup", "success");
+  };
+
+  const importBackupFile = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text());
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ importBackupJson: parsed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      await refresh();
+      const added = data?.importResult?.added ?? 0;
+      const skipped = data?.importResult?.skipped ?? 0;
+      notify(`Backup imported: ${added} added, ${skipped} duplicate(s) skipped`, "success");
+    } catch {
+      notify("Invalid JSON backup file", "error");
+    }
   };
 
   const resetDemo = async () => {
@@ -380,26 +419,57 @@ export default function SettingsPage() {
       )}
 
       {tab === "import" && (
-        <div className="rounded-2xl border border-[#e7e7e2] bg-white p-6 space-y-4">
-          <div>
-            <h2 className="text-sm font-semibold">CSV Task Importer</h2>
-            <p className="text-xs text-[#666]">
-              Paste CSV rows (`title,priority`) to bulk-add tasks into{" "}
-              {state.projects[0]?.name ?? "your first project"}.
-            </p>
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[#e7e7e2] bg-white p-6 space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold">Idempotent CSV Task Importer</h2>
+              <p className="text-xs text-[#666]">
+                Paste CSV rows (`title,priority`) — import twice and duplicates are automatically skipped.
+              </p>
+            </div>
+            <textarea
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              rows={5}
+              className="w-full rounded-xl border border-[#e7e7e2] bg-[#fafaf8] p-3 font-mono-code text-xs"
+            />
+            <button
+              onClick={importCsv}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#c4f041] px-4 py-2 text-xs font-semibold text-black"
+            >
+              <Upload className="h-3.5 w-3.5" /> Import Tasks (No Duplicates)
+            </button>
           </div>
-          <textarea
-            value={csvText}
-            onChange={(e) => setCsvText(e.target.value)}
-            rows={5}
-            className="w-full rounded-xl border border-[#e7e7e2] bg-[#fafaf8] p-3 font-mono-code text-xs"
-          />
-          <button
-            onClick={importCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#c4f041] px-4 py-2 text-xs font-semibold text-black"
-          >
-            <Upload className="h-3.5 w-3.5" /> Import Tasks
-          </button>
+
+          <div className="rounded-2xl border border-[#e7e7e2] bg-white p-6 space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold">Full Workspace JSON Backup &amp; Restore</h2>
+              <p className="text-xs text-[#666]">
+                Export clients, tasks, meetings, and time entries or re-import without creating duplicates.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={exportBackupJson}
+                className="rounded-xl border border-[#e7e7e2] bg-white px-4 py-2 text-xs font-semibold hover:border-black"
+              >
+                Download JSON Backup
+              </button>
+              <label className="cursor-pointer rounded-xl bg-black px-4 py-2 text-xs font-semibold text-white">
+                Import JSON Backup
+                <input
+                  type="file"
+                  accept="application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) importBackupFile(f);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
         </div>
       )}
     </div>

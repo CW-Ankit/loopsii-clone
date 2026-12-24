@@ -59,6 +59,8 @@ const NAV_GROUPS = [
   {
     label: "Finance & Feed",
     items: [
+      { href: "/pipeline", label: "Pipeline", icon: TrendingUp },
+      { href: "/capacity", label: "Capacity", icon: PieChart },
       { href: "/invoices", label: "Invoices", icon: Receipt },
       { href: "/income", label: "Income", icon: TrendingUp },
       { href: "/activity", label: "Activity", icon: Activity },

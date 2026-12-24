@@ -10,10 +10,12 @@ import { StackSection } from "./landing/StackSection";
 import { HighlightsAndFolders } from "./landing/HighlightsAndFolders";
 import { FeaturesAndTestimonials } from "./landing/FeaturesAndTestimonials";
 import { PricingRoadmapWaitlistFaqOutro } from "./landing/PricingRoadmapWaitlistFaqOutro";
+import { LandingOverlays } from "./landing/LandingOverlays";
 
 export function LandingClient() {
   return (
     <div className="lp-root">
+      <LandingOverlays />
       <LandingNav />
       <main>
         <HeroSection />

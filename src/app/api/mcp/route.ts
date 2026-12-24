@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState } from "@/lib/store";
+import { getState, logActivity, mutateState, pushOutboxEmail } from "@/lib/store";
 import { formatCurrency, makeToken, slugify } from "@/lib/utils";
 import type { TaskStatus } from "@/lib/types";
 
@@ -110,6 +110,27 @@ const TOOLS = [
     name: "list_invoices",
     description: "List invoices with status and total amounts.",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "delete_task",
+    description: "Delete a task (requires in-app human confirmation).",
+    inputSchema: {
+      type: "object",
+      properties: { taskId: { type: "string" } },
+      required: ["taskId"],
+    },
+  },
+  {
+    name: "update_invoice_status",
+    description: "Change an invoice status (requires in-app human confirmation).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        invoiceId: { type: "string" },
+        status: { type: "string" },
+      },
+      required: ["invoiceId", "status"],
+    },
   },
 ];
 
@@ -317,6 +338,62 @@ export async function POST(req: NextRequest) {
           dueDate: i.dueDate,
         }));
         break;
+      case "delete_task": {
+        const task = state.tasks.find((t) => t.id === args.taskId);
+        if (!task) {
+          payload = { error: "Task not found" };
+          break;
+        }
+        payload = mutateState((s) => {
+          const token = makeToken("cfm");
+          const summary = `Delete task "${task.title}"`;
+          if (!s.pendingConfirmations) s.pendingConfirmations = [];
+          s.pendingConfirmations.unshift({
+            token,
+            toolName: "delete_task",
+            summary,
+            args: { taskId: task.id },
+            status: "pending",
+            createdAt: new Date().toISOString(),
+          });
+          pushOutboxEmail(s, {
+            toEmail: s.user.email,
+            subject: `Confirm MCP Action: ${summary}`,
+            body: `An AI agent requested to ${summary}. Review and approve or reject in Loopsii.`,
+            actionUrl: `/confirm/${token}`,
+          });
+          return { requiresConfirmation: true, token, confirmUrl: `/confirm/${token}`, summary };
+        });
+        break;
+      }
+      case "update_invoice_status": {
+        const inv = state.invoices.find((i) => i.id === args.invoiceId);
+        if (!inv) {
+          payload = { error: "Invoice not found" };
+          break;
+        }
+        payload = mutateState((s) => {
+          const token = makeToken("cfm");
+          const summary = `Mark invoice ${inv.number} as ${String(args.status)}`;
+          if (!s.pendingConfirmations) s.pendingConfirmations = [];
+          s.pendingConfirmations.unshift({
+            token,
+            toolName: "update_invoice_status",
+            summary,
+            args: { invoiceId: inv.id, status: String(args.status) },
+            status: "pending",
+            createdAt: new Date().toISOString(),
+          });
+          pushOutboxEmail(s, {
+            toEmail: s.user.email,
+            subject: `Confirm MCP Action: ${summary}`,
+            body: `An AI agent requested to ${summary}. Review and approve or reject in Loopsii.`,
+            actionUrl: `/confirm/${token}`,
+          });
+          return { requiresConfirmation: true, token, confirmUrl: `/confirm/${token}`, summary };
+        });
+        break;
+      }
       default:
         return NextResponse.json({
           jsonrpc: "2.0",

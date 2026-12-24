@@ -39,6 +39,7 @@
   line-height: 1;
   overflow-x: clip;
   position: relative;
+  scroll-behavior: smooth;
 }
 
 @media (max-width: 1023px) {

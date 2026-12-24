@@ -21,6 +21,7 @@ export function ScreenRecorder({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [persistedMediaUrl, setPersistedMediaUrl] = useState<string>("");
   const [transcript, setTranscript] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -62,6 +63,18 @@ export function ScreenRecorder({
           type: kind === "screen" ? "video/webm" : "audio/webm",
         });
         setPreviewUrl(URL.createObjectURL(blob));
+        if (blob.size <= 3_500_000) {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            if (typeof reader.result === "string") {
+              setPersistedMediaUrl(reader.result);
+            }
+          };
+          reader.readAsDataURL(blob);
+        } else {
+          setPersistedMediaUrl("");
+          notify("Clip >3.5MB: metadata & transcript will be saved; connect R2 for large media", "error");
+        }
         stream.getTracks().forEach((t) => t.stop());
       };
       mediaRecorderRef.current = mr;
@@ -116,6 +129,7 @@ export function ScreenRecorder({
           title,
           kind,
           projectId,
+          mediaUrl: persistedMediaUrl,
           durationSeconds: seconds,
           transcript:
             transcript ||
@@ -128,8 +142,14 @@ export function ScreenRecorder({
       });
       if (res.ok) {
         await refresh();
-        notify("Recording saved to workspace", "success");
+        notify(
+          persistedMediaUrl
+            ? "Recording & media saved persistently"
+            : "Recording metadata saved to library",
+          "success"
+        );
         setPreviewUrl(null);
+        setPersistedMediaUrl("");
         setSeconds(0);
         setTranscript("");
         onSaved?.();

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getState, logActivity, mutateState } from "@/lib/store";
 
@@ -30,6 +31,10 @@ export async function PATCH(
     if (body?.signedBy && !prev.signedAt) {
       next.status = "signed";
       next.signedAt = new Date().toISOString();
+      next.signatureHash = crypto
+        .createHash("sha256")
+        .update(`${next.id}|${String(body.signedBy)}|${next.signedAt}|${next.content}|${next.amountCents}`)
+        .digest("hex");
       logActivity(s, {
         projectId: next.projectId,
         actorName: String(body.signedBy),

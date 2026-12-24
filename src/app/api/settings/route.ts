@@ -61,14 +61,24 @@ export async function PATCH(req: NextRequest) {
     }
     if (body?.importCsvTasks && Array.isArray(body.importCsvTasks)) {
       const projectId = String(body.importProjectId ?? s.projects[0]?.id ?? "");
+      const existingTitles = new Set(s.tasks.map((t) => `${t.projectId}::${t.title.toLowerCase().trim()}`));
+      let added = 0;
+      let skipped = 0;
       for (const row of body.importCsvTasks as Array<{ title?: string; priority?: string }>) {
-        if (!row.title?.trim()) continue;
+        const cleanTitle = row.title?.trim();
+        if (!cleanTitle) continue;
+        const key = `${projectId}::${cleanTitle.toLowerCase()}`;
+        if (existingTitles.has(key)) {
+          skipped++;
+          continue;
+        }
+        existingTitles.add(key);
         s.tasks.unshift({
           id: makeToken("task"),
           projectId,
           phaseId: null,
-          title: row.title.trim(),
-          description: "Imported via CSV wizard",
+          title: cleanTitle,
+          description: "Imported via idempotent CSV wizard",
           status: "todo",
           priority: (["low", "medium", "high", "urgent"].includes(row.priority ?? "")
             ? row.priority
@@ -80,7 +90,107 @@ export async function PATCH(req: NextRequest) {
           position: s.tasks.length,
           createdAt: new Date().toISOString(),
         });
+        added++;
       }
+      return {
+        importResult: { added, skipped },
+        user: s.user,
+        workspace: s.workspace,
+        glossaryTerms: s.glossaryTerms,
+        apiKeys: s.apiKeys,
+        connectors: s.connectors,
+      };
+    }
+    if (body?.importBackupJson && typeof body.importBackupJson === "object") {
+      const b = body.importBackupJson as {
+        clients?: Array<{ name?: string; company?: string; email?: string }>;
+        tasks?: Array<{ title?: string; priority?: string }>;
+        meetings?: Array<{ title?: string; summary?: string; scheduledAt?: string }>;
+      };
+      let added = 0;
+      let skipped = 0;
+      const clientEmails = new Set(s.clients.map((c) => c.email.toLowerCase()));
+      for (const c of b.clients ?? []) {
+        const email = (c.email ?? "").trim().toLowerCase();
+        if (!c.name?.trim() || (email && clientEmails.has(email))) {
+          skipped++;
+          continue;
+        }
+        if (email) clientEmails.add(email);
+        s.clients.unshift({
+          id: makeToken("cli"),
+          name: c.name.trim(),
+          company: (c.company ?? c.name).trim(),
+          email: c.email ?? "",
+          phone: "",
+          website: "",
+          status: "active",
+          color: "#bce6fa",
+          notes: "Imported backup",
+          hourlyRateCents: s.workspace.defaultHourlyRateCents,
+          createdAt: new Date().toISOString(),
+        });
+        added++;
+      }
+      const taskTitles = new Set(s.tasks.map((t) => t.title.toLowerCase().trim()));
+      for (const t of b.tasks ?? []) {
+        const title = t.title?.trim();
+        if (!title || taskTitles.has(title.toLowerCase())) {
+          skipped++;
+          continue;
+        }
+        taskTitles.add(title.toLowerCase());
+        s.tasks.unshift({
+          id: makeToken("task"),
+          projectId: s.projects[0]?.id ?? "",
+          phaseId: null,
+          title,
+          description: "Imported backup",
+          status: "todo",
+          priority: "medium",
+          dueDate: "",
+          estimatedMinutes: 60,
+          isChangeRequest: false,
+          clientVisible: true,
+          position: s.tasks.length,
+          createdAt: new Date().toISOString(),
+        });
+        added++;
+      }
+      const meetingTitles = new Set(s.meetings.map((m) => m.title.toLowerCase().trim()));
+      for (const m of b.meetings ?? []) {
+        const title = m.title?.trim();
+        if (!title || meetingTitles.has(title.toLowerCase())) {
+          skipped++;
+          continue;
+        }
+        meetingTitles.add(title.toLowerCase());
+        s.meetings.unshift({
+          id: makeToken("mtg"),
+          clientId: null,
+          projectId: s.projects[0]?.id ?? null,
+          title,
+          scheduledAt: m.scheduledAt ?? new Date().toISOString(),
+          durationMinutes: 30,
+          attendees: [],
+          summary: m.summary ?? "",
+          transcript: "",
+          actionItems: [],
+          brief: "",
+          chatNotes: "",
+          status: "completed",
+          createdAt: new Date().toISOString(),
+        });
+        added++;
+      }
+      return {
+        importResult: { added, skipped },
+        user: s.user,
+        workspace: s.workspace,
+        glossaryTerms: s.glossaryTerms,
+        apiKeys: s.apiKeys,
+        connectors: s.connectors,
+      };
     }
     return {
       user: s.user,
