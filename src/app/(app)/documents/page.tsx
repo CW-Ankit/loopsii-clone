@@ -204,7 +204,18 @@ function DocEditor({
       {doc.signedBy && (
         <div className="rounded-xl border border-[#9cc423] bg-[#c4f041]/25 px-3.5 py-2 text-xs text-black">
           Signed by <strong>{doc.signedBy}</strong> on{" "}
-          {doc.signedAt ? new Date(doc.signedAt).toLocaleString() : ""}
+          <span suppressHydrationWarning>
+            {doc.signedAt
+              ? new Intl.DateTimeFormat("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  timeZone: "UTC",
+                }).format(new Date(doc.signedAt)) + " UTC"
+              : ""}
+          </span>
         </div>
       )}
 

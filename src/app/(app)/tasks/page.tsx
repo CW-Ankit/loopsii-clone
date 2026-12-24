@@ -186,7 +186,8 @@ export default function TasksPage() {
       </form>
 
       {view === "board" ? (
-        <div className="grid gap-3 md:grid-cols-5 overflow-x-auto pb-2">
+        <div className="overflow-x-auto pb-2">
+          <div className="grid grid-cols-5 gap-3 min-w-[960px]">
           {STATUSES.map((col) => {
             const colTasks = filtered.filter((t) => t.status === col.key);
             const isOver = dropCol === col.key;
@@ -208,7 +209,7 @@ export default function TasksPage() {
                   }
                   setDraggedId(null);
                 }}
-                className={`min-w-[230px] rounded-2xl border p-3 space-y-2.5 transition ${
+                className={`min-w-0 rounded-2xl border p-3 space-y-2.5 transition ${
                   isOver
                     ? "border-[#9cc423] bg-[#c4f041]/20"
                     : "border-[#e7e7e2] bg-[#fafaf8]"
@@ -301,6 +302,7 @@ export default function TasksPage() {
               </div>
             );
           })}
+          </div>
         </div>
       ) : (
         <div className="rounded-2xl border border-[#e7e7e2] bg-white overflow-hidden">

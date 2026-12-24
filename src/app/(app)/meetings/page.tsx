@@ -91,8 +91,15 @@ export default function MeetingsPage() {
                   </div>
                   <div className="text-xs text-[#66665f] flex items-center gap-1.5 mt-0.5">
                     <Calendar className="h-3 w-3" />
-                    {new Date(m.scheduledAt).toLocaleDateString()} ·{" "}
-                    {client?.company ?? "Internal"}
+                    <span suppressHydrationWarning>
+                      {new Intl.DateTimeFormat("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      }).format(new Date(m.scheduledAt))}
+                    </span>{" "}
+                    · {client?.company ?? "Internal"}
                   </div>
                 </div>
                 <StatusBadge value={m.status} />
