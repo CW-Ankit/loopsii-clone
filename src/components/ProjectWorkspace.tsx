@@ -408,18 +408,19 @@ export function ProjectWorkspace({
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {projDocs.map((d) => (
-              <div
+              <Link
                 key={d.id}
-                className="rounded-2xl border border-[#e7e7e2] bg-white p-4 space-y-2"
+                href={`/projects/${project.slug}/docs/${d.id}`}
+                className="group rounded-2xl border border-[#e7e7e2] bg-white p-4 space-y-2 hover:border-black transition"
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold">{d.title}</span>
+                  <span className="text-sm font-semibold group-hover:underline">{d.title}</span>
                   <StatusBadge value={d.status} />
                 </div>
                 <p className="text-xs text-[#666] line-clamp-3 whitespace-pre-line">
                   {d.content}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

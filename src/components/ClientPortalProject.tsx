@@ -2,11 +2,21 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, MessageSquare, Video } from "lucide-react";
+import { ArrowLeft, Calendar, CheckCircle2, MessageSquare, Video } from "lucide-react";
 import type { LoopsiiState } from "@/lib/types";
 import { BrandMark } from "./BrandMark";
 import { StatusBadge } from "./StatusBadge";
 import { formatCurrency, formatDuration } from "@/lib/utils";
+
+type PortalTab =
+  | "deliverables"
+  | "phases"
+  | "plan"
+  | "documents"
+  | "invoices"
+  | "meetings"
+  | "recordings"
+  | "tasks";
 
 export function ClientPortalProject({
   initialState,
@@ -17,9 +27,7 @@ export function ClientPortalProject({
 }) {
   const [state, setState] = useState(initialState);
   const [feedbackMap, setFeedbackMap] = useState<Record<string, string>>({});
-  const [tab, setTab] = useState<
-    "deliverables" | "phases" | "documents" | "invoices" | "recordings" | "tasks"
-  >("deliverables");
+  const [tab, setTab] = useState<PortalTab>("deliverables");
 
   const project = state.projects.find((p) => p.id === projectId || p.slug === projectId);
   if (!project) {
@@ -56,10 +64,26 @@ export function ClientPortalProject({
 
   const delivs = state.deliverables.filter((d) => d.projectId === project.id);
   const phases = state.phases.filter((ph) => ph.projectId === project.id);
+  const milestones = state.milestones.filter((m) => m.projectId === project.id);
   const docs = state.documents.filter((d) => d.projectId === project.id && d.clientVisible);
   const invs = state.invoices.filter((i) => i.projectId === project.id);
+  const meetings = state.meetings.filter((m) => m.projectId === project.id);
   const recs = state.recordings.filter((r) => r.projectId === project.id && r.clientVisible);
   const tasks = state.tasks.filter((t) => t.projectId === project.id && t.clientVisible);
+
+  // Timeline helper for Plan tab
+  const allDates = [
+    project.startDate,
+    project.dueDate,
+    ...phases.flatMap((p) => [p.startDate, p.endDate]),
+  ]
+    .filter(Boolean)
+    .map((d) => new Date(d).getTime());
+  const minMs = Math.min(...allDates, Date.now() - 14 * 86_400_000);
+  const maxMs = Math.max(...allDates, Date.now() + 28 * 86_400_000);
+  const spanMs = Math.max(86_400_000 * 7, maxMs - minMs);
+  const pctFor = (d: string) =>
+    Math.min(100, Math.max(0, ((new Date(d).getTime() - minMs) / spanMs) * 100));
 
   return (
     <div className="min-h-screen bg-[#f6f6f4] p-6 md:p-10">
@@ -89,9 +113,11 @@ export function ClientPortalProject({
           {(
             [
               ["deliverables", "Deliverables"],
-              ["phases", "Roadmap"],
-              ["documents", "Docs & Agreements"],
+              ["phases", "Phases"],
+              ["plan", "Plan"],
+              ["documents", "Documents"],
               ["invoices", "Invoices"],
+              ["meetings", "Meetings"],
               ["recordings", "Recordings"],
               ["tasks", "Tasks"],
             ] as const
@@ -177,6 +203,45 @@ export function ClientPortalProject({
           </div>
         )}
 
+        {tab === "plan" && (
+          <div className="rounded-2xl border border-[#e7e7e2] bg-white p-5 space-y-4 overflow-x-auto">
+            <h2 className="text-sm font-semibold">Shared Timeline &amp; Milestones</h2>
+            <div className="min-w-[520px] space-y-3">
+              {phases.map((ph) => {
+                const left = pctFor(ph.startDate);
+                const width = Math.max(8, pctFor(ph.endDate) - left);
+                return (
+                  <div key={ph.id} className="space-y-1">
+                    <div className="text-xs font-medium text-[#333]">{ph.name}</div>
+                    <div className="relative h-7 rounded-lg bg-[#fafaf8] border border-[#e7e7e2]">
+                      <div
+                        className="absolute top-1 bottom-1 rounded-md flex items-center px-2 text-[10px] font-semibold text-black truncate"
+                        style={{ left: `${left}%`, width: `${width}%`, background: ph.color }}
+                      >
+                        {ph.startDate.slice(5)} → {ph.endDate.slice(5)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-[#f0f0eb]">
+              {milestones.map((m) => (
+                <span
+                  key={m.id}
+                  className={`rounded-full border px-3 py-1 text-xs ${
+                    m.completed
+                      ? "border-[#9cc423] bg-[#c4f041]/35 line-through"
+                      : "border-[#e7e7e2] bg-[#fafaf8]"
+                  }`}
+                >
+                  ◆ {m.title} ({m.dueDate.slice(5)})
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {tab === "documents" && (
           <div className="space-y-3">
             {docs.map((doc) => (
@@ -185,16 +250,21 @@ export function ClientPortalProject({
                 className="rounded-2xl border border-[#e7e7e2] bg-white p-5 flex items-center justify-between"
               >
                 <div>
-                  <div className="text-sm font-semibold">{doc.title}</div>
+                  <Link
+                    href={`/portal/projects/${project.id}/docs/${doc.id}`}
+                    className="text-sm font-semibold hover:underline"
+                  >
+                    {doc.title}
+                  </Link>
                   <div className="text-xs text-[#666] capitalize">{doc.type}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusBadge value={doc.status} />
                   <Link
-                    href={`/sign/roi-change-order`}
+                    href={`/portal/projects/${project.id}/docs/${doc.id}`}
                     className="rounded-xl bg-[#c4f041] px-3 py-1.5 text-xs font-semibold text-black"
                   >
-                    {doc.status === "signed" ? "View" : "Review & Sign"}
+                    {doc.status === "signed" ? "View" : "Open"}
                   </Link>
                 </div>
               </div>
@@ -222,6 +292,41 @@ export function ClientPortalProject({
                 </div>
               </Link>
             ))}
+          </div>
+        )}
+
+        {tab === "meetings" && (
+          <div className="space-y-3">
+            {meetings.length === 0 ? (
+              <p className="text-sm text-[#666]">No shared meetings yet.</p>
+            ) : (
+              meetings.map((m) => (
+                <div
+                  key={m.id}
+                  className="rounded-2xl border border-[#e7e7e2] bg-white p-5 space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm font-semibold">
+                      <Calendar className="h-4 w-4 text-[#6ea100]" />
+                      {m.title}
+                    </div>
+                    <StatusBadge value={m.status} />
+                  </div>
+                  <p className="text-xs text-[#555] leading-relaxed">
+                    {m.summary || m.brief}
+                  </p>
+                  {m.actionItems.length > 0 && (
+                    <div className="pt-1 space-y-1">
+                      {m.actionItems.map((a) => (
+                        <div key={a.id} className="text-xs text-[#444]">
+                          • {a.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         )}
 

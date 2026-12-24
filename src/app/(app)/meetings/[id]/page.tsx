@@ -111,9 +111,17 @@ export default function MeetingDetailPage() {
       </div>
 
       {meeting.brief && (
-        <div className="rounded-2xl border border-[#8ac8e6]/60 bg-[#bce6fa]/25 p-5 space-y-1.5">
-          <div className="text-xs font-semibold uppercase tracking-wide text-[#0f3f58]">
-            Pre-Meeting Brief
+        <div className="rounded-2xl border border-[#8ac8e6]/60 bg-[#bce6fa]/25 p-5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-[#0f3f58]">
+              Pre-Meeting Brief
+            </div>
+            <Link
+              href={`/briefs/${meeting.id}`}
+              className="text-xs font-semibold text-[#0f3f58] underline"
+            >
+              Open Brief →
+            </Link>
           </div>
           <p className="text-sm text-[#143447] whitespace-pre-line">{meeting.brief}</p>
         </div>
