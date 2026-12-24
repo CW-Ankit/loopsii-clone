@@ -1,5 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { eq } from "drizzle-orm";
+import { getDb, hasDatabaseUrl } from "@/db";
+import { appState } from "@/db/schema";
 import type { LoopsiiState } from "./types";
 import { createSeedState } from "./seed-data";
 import { makeToken } from "./utils";
@@ -7,9 +10,9 @@ import { makeToken } from "./utils";
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "loopsii-state.json");
 
-// Global fallback for serverless / read-only FS environments
 const globalForStore = globalThis as unknown as {
   __loopsiiState?: LoopsiiState;
+  __loopsiiSyncedAt?: number;
 };
 
 function readFromDisk(): LoopsiiState | null {
@@ -27,8 +30,55 @@ function writeToDisk(state: LoopsiiState): void {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(DATA_FILE, JSON.stringify(state, null, 2), "utf8");
   } catch {
-    // Ignore on read-only serverless runtimes; in-memory state stays intact
+    // Ignore on read-only serverless runtimes (Netlify Functions)
   }
+}
+
+async function pushToNeon(state: LoopsiiState): Promise<void> {
+  if (!hasDatabaseUrl) return;
+  try {
+    const db = getDb();
+    await db
+      .insert(appState)
+      .values({ id: "default", data: state, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: appState.id,
+        set: { data: state, updatedAt: new Date() },
+      });
+  } catch {
+    // Best-effort async flush when called from sync helpers
+  }
+}
+
+export async function loadStateFromNeon(): Promise<LoopsiiState> {
+  if (!hasDatabaseUrl) return getState();
+  try {
+    const db = getDb();
+    const rows = await db
+      .select()
+      .from(appState)
+      .where(eq(appState.id, "default"))
+      .limit(1);
+    if (rows[0]?.data) {
+      const loaded = rows[0].data as LoopsiiState;
+      globalForStore.__loopsiiState = loaded;
+      globalForStore.__loopsiiSyncedAt = Date.now();
+      return loaded;
+    }
+    const seed = createSeedState();
+    await db.insert(appState).values({ id: "default", data: seed }).onConflictDoNothing();
+    globalForStore.__loopsiiState = seed;
+    globalForStore.__loopsiiSyncedAt = Date.now();
+    return seed;
+  } catch {
+    return getState();
+  }
+}
+
+export async function saveStateToNeon(state: LoopsiiState): Promise<void> {
+  globalForStore.__loopsiiState = state;
+  writeToDisk(state);
+  await pushToNeon(state);
 }
 
 export function getState(): LoopsiiState {
@@ -49,6 +99,9 @@ export function mutateState<T>(fn: (state: LoopsiiState) => T): T {
   const state = getState();
   const result = fn(state);
   writeToDisk(state);
+  if (hasDatabaseUrl) {
+    void pushToNeon(state);
+  }
   return result;
 }
 
@@ -56,6 +109,9 @@ export function resetState(): LoopsiiState {
   const seed = createSeedState();
   globalForStore.__loopsiiState = seed;
   writeToDisk(seed);
+  if (hasDatabaseUrl) {
+    void pushToNeon(seed);
+  }
   return seed;
 }
 
