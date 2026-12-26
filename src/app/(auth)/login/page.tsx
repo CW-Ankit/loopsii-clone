@@ -3,15 +3,16 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Mail, Sparkles } from "lucide-react";
+import { Eye, EyeOff, Sparkles } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [magicUrl, setMagicUrl] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const login = async (mode: "login" | "demo") => {
     setBusy(true);
@@ -27,8 +28,11 @@ export default function LoginPage() {
     }
   };
 
-  const sendMagic = async () => {
-    if (!email.trim()) return;
+  const handleForgot = async () => {
+    if (!email.trim()) {
+      setNotice("Enter your email above first, then click Forgot password?");
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/auth/magic-link", {
@@ -37,54 +41,56 @@ export default function LoginPage() {
         body: JSON.stringify({ email, kind: "enter" }),
       });
       const data = await res.json();
-      if (data.actionUrl) setMagicUrl(data.actionUrl);
+      if (data.actionUrl) {
+        setNotice(`Reset / magic link queued in Outbox: ${data.actionUrl}`);
+      }
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f6f4] flex flex-col items-center justify-center p-6">
-      <div className="w-full max-w-[420px] rounded-3xl border border-[#e7e7e2] bg-white p-8 shadow-sm space-y-6">
+    <div className="min-h-screen bg-[var(--app-shell-bg)] flex flex-col items-center justify-center p-6">
+      <div className="w-full max-w-[420px] rounded-3xl border border-[var(--app-border)] bg-[var(--app-surface)] p-8 shadow-2xl space-y-6">
         <div className="text-center space-y-2">
           <div className="flex justify-center">
-            <BrandMark href="/" size="lg" />
+            <BrandMark href="/" wordmark size="lg" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-black pt-2">
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[var(--app-label-primary)] pt-2">
             Welcome to Loopsii
           </h1>
-          <p className="text-sm text-[#66665f]">
+          <p className="text-sm text-[var(--app-ink-subtle)]">
             Don&apos;t have an account?{" "}
-            <Link href="/sign-up" className="font-semibold text-black underline">
+            <Link href="/sign-up" className="font-semibold text-[var(--app-label-primary)] underline">
               Sign up
             </Link>
           </p>
         </div>
 
-        <div className="space-y-2.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => login("demo")}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c4f041] px-4 py-2.5 text-sm font-semibold text-black hover:bg-[#d2f555] transition"
-          >
-            <Sparkles className="h-4 w-4" />
-            Enter Demo Workspace (Instant)
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => login("demo")}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e7e7e2] bg-white px-4 py-2.5 text-sm font-medium text-black hover:bg-[#fafaf8]"
-          >
-            Continue with Google (Mock)
-          </button>
+        {/* Social / OAuth buttons matching live app.loopsii.com/login */}
+        <div className="space-y-2">
+          <div className="text-center text-[11px] font-medium text-[var(--app-ink-subtle)]">
+            Continue with
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {["Google", "Apple", "GitHub"].map((provider) => (
+              <button
+                key={provider}
+                type="button"
+                disabled={busy}
+                onClick={() => login("demo")}
+                className="flex h-10 items-center justify-center rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] text-xs font-medium text-[var(--app-label-primary)] hover:border-[var(--app-border-strong)] transition"
+              >
+                {provider}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="relative flex items-center py-1">
-          <div className="flex-1 border-t border-[#e7e7e2]" />
-          <span className="px-3 text-xs text-[#888]">or</span>
-          <div className="flex-1 border-t border-[#e7e7e2]" />
+        <div className="relative flex items-center py-0.5">
+          <div className="flex-1 border-t border-[var(--app-border)]" />
+          <span className="px-3 text-xs text-[var(--app-ink-subtle)]">or</span>
+          <div className="flex-1 border-t border-[var(--app-border)]" />
         </div>
 
         <form
@@ -95,65 +101,78 @@ export default function LoginPage() {
           className="space-y-3"
         >
           <div>
-            <label className="block text-xs font-medium text-[#444] mb-1">
+            <label className="block text-xs font-medium text-[var(--app-ink-muted)] mb-1">
               Email
             </label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@studio.com"
-              className="w-full rounded-xl border border-[#e7e7e2] bg-[#fafaf8] px-3 py-2.5 text-sm outline-none focus:border-black"
+              placeholder="you@example.com"
+              className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 py-2.5 text-sm text-[var(--app-label-primary)] placeholder:text-[var(--app-ink-subtle)] outline-none focus:border-[#dff760]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#444] mb-1">
-              Password
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-xl border border-[#e7e7e2] bg-[#fafaf8] px-3 py-2.5 text-sm outline-none focus:border-black"
-            />
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-medium text-[var(--app-ink-muted)]">
+                Password
+              </label>
+              <button
+                type="button"
+                onClick={handleForgot}
+                className="text-[11px] text-[var(--app-ink-subtle)] hover:text-[var(--app-label-primary)] underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+            <div className="relative">
+              <input
+                type={showPw ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] px-3 pr-10 py-2.5 text-sm text-[var(--app-label-primary)] outline-none focus:border-[#dff760]"
+              />
+              <button
+                type="button"
+                aria-label="Show password"
+                onClick={() => setShowPw((v) => !v)}
+                className="absolute right-3 top-3 text-[var(--app-ink-subtle)] hover:text-[var(--app-label-primary)]"
+              >
+                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
+
           <button
             type="submit"
             disabled={busy}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white hover:bg-black/85"
+            className="w-full rounded-full bg-[#dff760] py-2.5 text-sm font-semibold text-[#1b1715] hover:bg-[#c6e22f] transition"
           >
-            Log in <ArrowRight className="h-4 w-4" />
+            Log in
           </button>
+
           <button
             type="button"
-            disabled={busy || !email}
-            onClick={sendMagic}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#e7e7e2] bg-[#fafaf8] px-4 py-2 text-xs font-medium text-[#444] hover:border-black disabled:opacity-50"
+            disabled={busy}
+            onClick={() => login("demo")}
+            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--app-border)] bg-[var(--app-surface-secondary)] py-2 text-xs font-medium text-[var(--app-ink-muted)] hover:text-[var(--app-label-primary)]"
           >
-            <Mail className="h-3.5 w-3.5" /> Generate Magic Link (In-App Outbox)
+            <Sparkles className="h-3.5 w-3.5" /> Enter Demo Workspace (Instant)
           </button>
         </form>
 
-        {magicUrl && (
-          <div className="rounded-xl border border-[#a8d22b] bg-[#c4f041]/25 p-3 text-xs space-y-1">
-            <div className="font-semibold">Magic link generated (mock email):</div>
-            <Link href={magicUrl} className="underline font-mono-code break-all">
-              {magicUrl}
-            </Link>
+        {notice && (
+          <div className="rounded-xl border border-[#dff760]/40 bg-[#dff760]/10 p-3 text-xs text-[var(--app-label-primary)] break-all">
+            {notice}
           </div>
         )}
 
-        <p className="text-center text-[11px] text-[#777]">
+        <p className="text-center text-[11px] text-[var(--app-ink-subtle)]">
           By continuing, you agree to our{" "}
-          <Link href="/terms" className="underline">
-            Terms &amp; Conditions
-          </Link>{" "}
+          <Link href="/terms" className="underline">Terms &amp; Conditions</Link>{" "}
           and{" "}
-          <Link href="/privacy" className="underline">
-            Privacy Policy
-          </Link>
-          .
+          <Link href="/privacy" className="underline">Privacy Policy</Link>.
         </p>
       </div>
     </div>

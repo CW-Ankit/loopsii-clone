@@ -3,6 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { LoopsiiState } from "@/lib/types";
 
+export type ThemePreference = "system" | "light" | "dark";
+
 interface Toast {
   id: string;
   message: string;
@@ -18,8 +20,15 @@ interface WorkspaceContextValue {
   setAskOpen: (open: boolean) => void;
   outboxOpen: boolean;
   setOutboxOpen: (open: boolean) => void;
+  notifOpen: boolean;
+  setNotifOpen: (open: boolean) => void;
   cmdOpen: boolean;
   setCmdOpen: (open: boolean) => void;
+  quickCreateModal: "client" | "project" | "task" | "document" | null;
+  setQuickCreateModal: (kind: "client" | "project" | "task" | "document" | null) => void;
+  theme: ThemePreference;
+  resolvedTheme: "light" | "dark";
+  setTheme: (pref: ThemePreference) => void;
   elapsedSeconds: number;
   startTimer: (opts: { projectId: string; taskId?: string | null; description: string }) => Promise<void>;
   stopTimer: () => Promise<void>;
@@ -38,9 +47,64 @@ export function WorkspaceProvider({
   const [loading, setLoading] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
   const [outboxOpen, setOutboxOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [quickCreateModal, setQuickCreateModal] = useState<
+    "client" | "project" | "task" | "document" | null
+  >(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [theme, setThemeState] = useState<ThemePreference>("dark");
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
+
+  // Hydrate theme preference from localStorage or workspace
+  useEffect(() => {
+    const stored =
+      typeof window !== "undefined"
+        ? (localStorage.getItem("loopsii-theme") as ThemePreference | null)
+        : null;
+    const pref: ThemePreference =
+      stored === "light" || stored === "dark" || stored === "system"
+        ? stored
+        : initialState.workspace.theme === "light"
+        ? "light"
+        : "dark";
+    setThemeState(pref);
+  }, [initialState.workspace.theme]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const apply = () => {
+      const next: "light" | "dark" =
+        theme === "system"
+          ? window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light"
+          : theme;
+      setResolvedTheme(next);
+      document.documentElement.setAttribute("data-theme", next);
+    };
+    apply();
+    if (theme === "system") {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      mq.addEventListener("change", apply);
+      return () => mq.removeEventListener("change", apply);
+    }
+  }, [theme]);
+
+  const setTheme = useCallback(async (pref: ThemePreference) => {
+    setThemeState(pref);
+    try {
+      localStorage.setItem("loopsii-theme", pref);
+    } catch {
+      // ignore storage errors
+    }
+    await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workspace: { theme: pref } }),
+    }).catch(() => {});
+  }, []);
 
   const notify = useCallback((message: string, tone: Toast["tone"] = "default") => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -71,6 +135,8 @@ export function WorkspaceProvider({
         body: JSON.stringify({ action: "start", ...opts }),
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setState((prev) => (prev ? { ...prev, activeTimer: data.activeTimer ?? null } : prev));
         await refresh();
         notify("Timer started", "success");
       }
@@ -85,6 +151,8 @@ export function WorkspaceProvider({
       body: JSON.stringify({ action: "stop" }),
     });
     if (res.ok) {
+      setState((prev) => (prev ? { ...prev, activeTimer: null } : prev));
+      setElapsedSeconds(0);
       await refresh();
       notify("Time entry saved", "success");
     }
@@ -103,7 +171,7 @@ export function WorkspaceProvider({
     return () => clearInterval(id);
   }, [state?.activeTimer?.startedAt]);
 
-  // Global Cmd/Ctrl+K shortcut
+  // Global Cmd/Ctrl+K and Cmd/Ctrl+J shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -113,6 +181,13 @@ export function WorkspaceProvider({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         setAskOpen((v) => !v);
+      }
+      if (e.key === "Escape") {
+        setCmdOpen(false);
+        setAskOpen(false);
+        setNotifOpen(false);
+        setOutboxOpen(false);
+        setQuickCreateModal(null);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -130,8 +205,15 @@ export function WorkspaceProvider({
         setAskOpen,
         outboxOpen,
         setOutboxOpen,
+        notifOpen,
+        setNotifOpen,
         cmdOpen,
         setCmdOpen,
+        quickCreateModal,
+        setQuickCreateModal,
+        theme,
+        resolvedTheme,
+        setTheme,
         elapsedSeconds,
         startTimer,
         stopTimer,
@@ -139,16 +221,16 @@ export function WorkspaceProvider({
     >
       {children}
       {/* Toast stack */}
-      <div className="no-print fixed bottom-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none">
+      <div className="no-print fixed bottom-20 right-5 z-[120] flex flex-col gap-2 pointer-events-none">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg transition-all ${
+            className={`pointer-events-auto rounded-full border px-4 py-2 text-xs font-semibold shadow-xl transition-all ${
               t.tone === "success"
-                ? "border-black/10 bg-[#c4f041] text-black"
+                ? "border-[#c6e22f] bg-[#dff760] text-[#1b1715]"
                 : t.tone === "error"
-                ? "border-red-200 bg-red-50 text-red-900"
-                : "border-black/10 bg-black text-white"
+                ? "border-[#f03a23]/50 bg-[#f03a23] text-white"
+                : "border-[var(--app-border)] bg-[var(--app-surface-raised)] text-[var(--app-label-primary)]"
             }`}
           >
             {t.message}

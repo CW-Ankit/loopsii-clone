@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState } from "@/lib/store";
+import { getState, logActivity, mutateState, saveStateToNeon } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function GET() {
@@ -41,10 +41,11 @@ export async function POST(req: NextRequest) {
         verb: "stopped timer & logged time",
         targetType: "time",
         targetTitle: entry.description,
-        href: "/time",
+        href: "/activity",
       });
       return { activeTimer: null, entry };
     });
+    await saveStateToNeon(getState());
     return NextResponse.json(result);
   }
 
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
     mutateState((s) => {
       s.activeTimer = null;
     });
+    await saveStateToNeon(getState());
     return NextResponse.json({ activeTimer: null });
   }
 
@@ -67,5 +69,6 @@ export async function POST(req: NextRequest) {
     s.activeTimer = active;
     return active;
   });
+  await saveStateToNeon(getState());
   return NextResponse.json({ activeTimer: timer });
 }

@@ -28,6 +28,26 @@ export async function PATCH(
       id,
       updatedAt: new Date().toISOString(),
     };
+    if (body?.addComment) {
+      next.comments = [
+        ...(prev.comments ?? []),
+        {
+          id: `dcmt_${Date.now()}`,
+          authorName: String(body.authorName ?? s.user.name),
+          body: String(body.addComment),
+          createdAt: new Date().toISOString(),
+        },
+      ];
+      delete (next as Record<string, unknown>).addComment;
+      delete (next as Record<string, unknown>).authorName;
+    }
+    if (Array.isArray(body?.lineItems)) {
+      next.amountCents = body.lineItems.reduce(
+        (sum: number, li: { quantity?: number; unitPriceCents?: number }) =>
+          sum + Math.round(Number(li.quantity ?? 1) * Number(li.unitPriceCents ?? 0)),
+        0
+      );
+    }
     if (body?.signedBy && !prev.signedAt) {
       next.status = "signed";
       next.signedAt = new Date().toISOString();

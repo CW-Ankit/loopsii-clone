@@ -25,8 +25,10 @@ export async function POST(req: NextRequest) {
       }
     );
     const subtotalCents = lineItems.reduce((sum, li) => sum + li.amountCents, 0);
-    const taxPercent = Number(body?.taxPercent ?? 0);
-    const totalCents = Math.round(subtotalCents * (1 + taxPercent / 100));
+    const discountPercent = Math.max(0, Math.min(100, Number(body?.discountPercent ?? 0)));
+    const discountedCents = Math.round(subtotalCents * (1 - discountPercent / 100));
+    const taxPercent = Math.max(0, Number(body?.taxPercent ?? 0));
+    const totalCents = Math.round(discountedCents * (1 + taxPercent / 100));
     const nextNum = 1001 + s.invoices.length;
     const today = new Date().toISOString().slice(0, 10);
     const due = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
@@ -35,13 +37,16 @@ export async function POST(req: NextRequest) {
       clientId: body?.clientId || null,
       projectId: body?.projectId || null,
       number: String(body?.number ?? `INV-${nextNum}`),
-      status: (body?.status ?? "draft") as "draft" | "sent" | "paid" | "overdue",
+      status: (body?.status ?? "draft") as "draft" | "sent" | "paid" | "overdue" | "cancelled",
       issueDate: String(body?.issueDate ?? today),
       dueDate: String(body?.dueDate ?? due),
       currency: String(body?.currency ?? s.workspace.defaultCurrency),
       subtotalCents,
+      discountPercent,
       taxPercent,
       totalCents,
+      poReference: String(body?.poReference ?? ""),
+      servicePeriod: String(body?.servicePeriod ?? ""),
       notes: String(body?.notes ?? ""),
       lineItems,
       paidAt: null,

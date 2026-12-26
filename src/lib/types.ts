@@ -3,9 +3,9 @@ export type ProjectStatus = "planning" | "active" | "review" | "completed" | "ar
 export type BillingType = "hourly" | "fixed" | "retainer";
 export type TaskStatus = "backlog" | "todo" | "in_progress" | "review" | "done";
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
-export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue";
-export type DocumentType = "note" | "proposal" | "agreement" | "brief";
-export type DocumentStatus = "draft" | "shared" | "signed";
+export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue" | "cancelled";
+export type DocumentType = "note" | "proposal" | "agreement" | "brief" | "estimate";
+export type DocumentStatus = "draft" | "shared" | "sent" | "accepted" | "changes_requested" | "signed";
 export type DeliverableStatus = "pending" | "approved" | "changes_requested";
 export type ShareKind =
   | "project"
@@ -41,13 +41,42 @@ export interface Workspace {
   plan: "trial" | "monthly" | "yearly";
   trialEndsAt: string;
   timezone: string;
-  theme: "light" | "system";
+  theme: "light" | "dark" | "system";
   aiInstructions: string;
+  dateFormat?: "MM/DD/YYYY" | "DD/MM/YYYY" | "YYYY-MM-DD";
+  startWeekOnMonday?: boolean;
+  hideOnboarding?: boolean;
+  hideSidebarPromo?: boolean;
+  accentColor?: string;
+  portalLogoUrl?: string;
+  registrationNo?: string;
+  country?: string;
+  street?: string;
+  city?: string;
+  stateRegion?: string;
+  zip?: string;
+  defaultTaxRate?: number;
+  bankName?: string;
+  accountHolder?: string;
+  iban?: string;
+  bicSwift?: string;
+  accountNumber?: string;
+  routingCode?: string;
+  sepaQrEnabled?: boolean;
+  signatureDataUrl?: string;
+  generateMeetingBriefs?: boolean;
+  emailMeetingBriefs?: boolean;
+  shareUsageData?: boolean;
+  customProjectStages?: Array<{ id: string; label: string; color: string }>;
   notifications: {
     invoicePaid: boolean;
     clientApproved: boolean;
     meetingBriefReady: boolean;
     weeklyDigest: boolean;
+    inAppComments?: boolean;
+    inAppTasksDue?: boolean;
+    emailComments?: boolean;
+    emailTips?: boolean;
   };
 }
 
@@ -124,6 +153,9 @@ export interface Task {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
+  startDate?: string;
+  scope?: string;
+  extraPriceCents?: number;
   estimatedMinutes: number;
   isChangeRequest: boolean;
   clientVisible: boolean;
@@ -165,8 +197,11 @@ export interface Invoice {
   dueDate: string;
   currency: string;
   subtotalCents: number;
+  discountPercent?: number;
   taxPercent: number;
   totalCents: number;
+  poReference?: string;
+  servicePeriod?: string;
   notes: string;
   lineItems: InvoiceLineItem[];
   paidAt: string | null;
@@ -190,6 +225,10 @@ export interface DocumentItem {
   status: DocumentStatus;
   amountCents: number;
   lineItems?: DocumentLineItem[];
+  coverColor?: string;
+  footerLeft?: string;
+  footerRight?: string;
+  comments?: Array<{ id: string; authorName: string; body: string; createdAt: string }>;
   clientVisible: boolean;
   signedBy: string | null;
   signedAt: string | null;
@@ -236,6 +275,7 @@ export interface DealItem {
   stage: DealStage;
   expectedClose: string;
   notes: string;
+  convertedProjectId?: string | null;
   createdAt: string;
 }
 

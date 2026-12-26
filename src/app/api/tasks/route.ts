@@ -32,7 +32,10 @@ export async function POST(req: NextRequest) {
         | "review"
         | "done",
       priority: (body?.priority ?? "medium") as "low" | "medium" | "high" | "urgent",
+      startDate: String(body?.startDate ?? ""),
       dueDate: String(body?.dueDate ?? ""),
+      scope: String(body?.scope ?? ""),
+      extraPriceCents: body?.extraPriceCents ? Number(body.extraPriceCents) : undefined,
       estimatedMinutes: Number(body?.estimatedMinutes ?? 60),
       isChangeRequest: Boolean(body?.isChangeRequest),
       clientVisible: body?.clientVisible !== false,

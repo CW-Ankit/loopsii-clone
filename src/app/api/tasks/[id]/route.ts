@@ -20,6 +20,13 @@ export async function PATCH(
         ...(prev.subtasks ?? []),
         { id: makeToken("sub"), title: String(body.addSubtask), done: false },
       ];
+      logActivity(s, {
+        projectId: prev.projectId,
+        verb: "added subtask on",
+        targetType: "task",
+        targetTitle: `${prev.title}: ${String(body.addSubtask)}`,
+        href: "/tasks",
+      });
     } else if (body?.toggleSubtaskId) {
       next.subtasks = (prev.subtasks ?? []).map((st) =>
         st.id === body.toggleSubtaskId ? { ...st, done: !st.done } : st
@@ -51,6 +58,15 @@ export async function PATCH(
         logActivity(s, {
           projectId: next.projectId,
           verb: `moved task to ${String(body.status).replace("_", " ")}`,
+          targetType: "task",
+          targetTitle: next.title,
+          href: "/tasks",
+        });
+      }
+      if (typeof body?.isChangeRequest === "boolean" && body.isChangeRequest !== prev.isChangeRequest) {
+        logActivity(s, {
+          projectId: next.projectId,
+          verb: body.isChangeRequest ? "marked task as Extra (CR)" : "marked task as In scope",
           targetType: "task",
           targetTitle: next.title,
           href: "/tasks",

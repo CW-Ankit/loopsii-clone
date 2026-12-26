@@ -23,6 +23,18 @@ export async function PATCH(
     if (idx === -1) return null;
     const prev = s.invoices[idx];
     const next = { ...prev, ...body, id };
+    if (Array.isArray(body?.lineItems) || body?.discountPercent !== undefined || body?.taxPercent !== undefined) {
+      const items = next.lineItems ?? [];
+      const subtotalCents = items.reduce(
+        (sum: number, li: { quantity: number; unitPriceCents: number; amountCents?: number }) =>
+          sum + Math.round(Number(li.quantity ?? 1) * Number(li.unitPriceCents ?? 0)),
+        0
+      );
+      const disc = Math.max(0, Math.min(100, Number(next.discountPercent ?? 0)));
+      const tax = Math.max(0, Number(next.taxPercent ?? 0));
+      next.subtotalCents = subtotalCents;
+      next.totalCents = Math.round(Math.round(subtotalCents * (1 - disc / 100)) * (1 + tax / 100));
+    }
     if (body?.status === "paid" && prev.status !== "paid") {
       next.paidAt = new Date().toISOString();
       logActivity(s, {

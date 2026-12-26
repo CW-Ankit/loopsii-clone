@@ -1,362 +1,449 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Play,
-  Plus,
-  Square,
-  Sparkles,
-} from "lucide-react";
+import { Play, Square, Video, X } from "lucide-react";
 import { useWorkspace } from "@/components/WorkspaceProvider";
-import { StatusBadge } from "@/components/StatusBadge";
-import { formatCurrency, formatDuration, formatHours } from "@/lib/utils";
+import { LoopGlyph } from "@/components/BrandMark";
+import {
+  GlyphArch,
+  GlyphAsterisk,
+  GlyphCrescents,
+  GlyphPulse,
+} from "@/components/LoopsiiGeometricGlyphs";
+import { formatDuration } from "@/lib/utils";
 
-const FOLDER_ICONS = [
-  "/folders/folder-196.svg",
-  "/folders/folder-204.svg",
-  "/folders/folder-205.svg",
-  "/folders/folder-206.svg",
-  "/folders/folder-207.svg",
-];
+function getGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return "Morning";
+  if (hr < 18) return "Afternoon";
+  return "Evening";
+}
+
+function buildMonthGrid(year: number, monthIndex: number) {
+  const first = new Date(Date.UTC(year, monthIndex, 1));
+  const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  // Monday=0 .. Sunday=6
+  const startOffset = (first.getUTCDay() + 6) % 7;
+  const cells: Array<{ day: number | null; iso: string | null }> = [];
+  for (let i = 0; i < startOffset; i++) cells.push({ day: null, iso: null });
+  for (let d = 1; d <= lastDay; d++) {
+    const iso = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    cells.push({ day: d, iso });
+  }
+  while (cells.length % 7 !== 0) cells.push({ day: null, iso: null });
+  return cells;
+}
 
 export default function DashboardPage() {
-  const { state, elapsedSeconds, startTimer, stopTimer, setAskOpen, refresh, notify } =
-    useWorkspace();
+  const {
+    state,
+    elapsedSeconds,
+    startTimer,
+    stopTimer,
+    setQuickCreateModal,
+    refresh,
+  } = useWorkspace();
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [hideOnboardingLocal, setHideOnboardingLocal] = useState<boolean>(false);
+
+  const now = useMemo(() => new Date(), []);
+  const year = now.getUTCFullYear();
+  const monthIdx = now.getUTCMonth();
+  const monthGrid = useMemo(() => buildMonthGrid(year, monthIdx), [year, monthIdx]);
 
   if (!state) return null;
 
-  const paidCents = state.invoices
-    .filter((i) => i.status === "paid")
-    .reduce((s, i) => s + i.totalCents, 0);
-  const awaitingCents = state.invoices
-    .filter((i) => i.status === "sent")
-    .reduce((s, i) => s + i.totalCents, 0);
-  const overdueCents = state.invoices
-    .filter((i) => i.status === "overdue")
-    .reduce((s, i) => s + i.totalCents, 0);
-  const totalMinutes = Math.round(
-    state.timeEntries.reduce((s, t) => s + t.durationSeconds, 0) / 60
-  );
-  const openTasks = state.tasks.filter((t) => t.status !== "done");
-  const upcomingMeetings = state.meetings.filter((m) => m.status === "upcoming");
+  const firstName = (state.user.name || "Friend").split(" ")[0];
+  const hideOnboarding = hideOnboardingLocal || Boolean(state.workspace.hideOnboarding);
 
-  const markTaskDone = async (taskId: string) => {
-    const res = await fetch(`/api/tasks/${taskId}`, {
+  const calendarConnected = state.connectors.some(
+    (c) => c.name.toLowerCase().includes("calendar") && c.connected
+  );
+  const completedSteps = [
+    calendarConnected,
+    state.clients.length > 0,
+    state.projects.length > 0,
+    false,
+  ].filter(Boolean).length;
+
+  const dismissOnboarding = async () => {
+    setHideOnboardingLocal(true);
+    await fetch("/api/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "done" }),
+      body: JSON.stringify({ workspace: { hideOnboarding: true } }),
     });
-    if (res.ok) {
-      await refresh();
-      notify("Task completed", "success");
-    }
+    await refresh();
   };
 
+  // Tracked time per day (for activity dot heatmap)
+  const trackedByDay = new Map<string, number>();
+  for (const te of state.timeEntries) {
+    const iso = te.startedAt.slice(0, 10);
+    trackedByDay.set(iso, (trackedByDay.get(iso) ?? 0) + te.durationSeconds);
+  }
+  const activeDaysCount = trackedByDay.size;
+  const upcomingMeetings = state.meetings.filter((m) => m.status === "upcoming");
+
+  const monthShort = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    timeZone: "UTC",
+  }).format(now);
+  const weekdayShort = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(now);
+  const dayNum = now.getUTCDate();
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-hand text-xl text-[#66665f] -mb-1">
-            Good to see you back,
-          </p>
-          <h1 className="text-3xl font-semibold tracking-[-0.03em] text-black">
-            {state.user.name.split(" ")[0]}&apos;s workspace
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-6 pb-8">
+      {/* Centered Time-of-Day Greeting */}
+      <h1
+        suppressHydrationWarning
+        className="text-center text-[32px] font-semibold tracking-[-0.03em] text-[var(--app-label-primary)] pt-1"
+      >
+        {getGreeting()}, {firstName}.
+      </h1>
+
+      {/* Welcome to Loopsii Onboarding Card */}
+      {!hideOnboarding && (
+        <section className="relative rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-5 pr-11">
           <button
-            onClick={() => setAskOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#e7e7e2] bg-white px-3.5 py-2 text-xs font-medium text-black hover:border-black"
+            onClick={dismissOnboarding}
+            title="Hide onboarding"
+            aria-label="Hide onboarding"
+            className="absolute right-2.5 top-2.5 rounded-lg p-1 text-[var(--app-ink-subtle)] hover:bg-[var(--app-surface-hover)] hover:text-[var(--app-label-primary)] transition"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Daily Briefing
+            <X className="h-4 w-4" />
           </button>
-          <Link
-            href="/invoices/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-black px-3.5 py-2 text-xs font-semibold text-white hover:bg-black/85"
-          >
-            <Plus className="h-3.5 w-3.5" /> New Invoice
-          </Link>
-        </div>
-      </div>
 
-      {/* KPI Money & Time Strip */}
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-[#e7e7e2] bg-[#c4f041]/25 p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#3b4d00]">
-            <span>Paid</span>
-            <img src="/dashboard/glyph-paid.svg" alt="" className="h-4 w-4" />
-          </div>
-          <div className="mt-2 font-mono-code text-2xl font-semibold text-black">
-            {formatCurrency(paidCents)}
-          </div>
-          <div className="mt-1 text-[11px] text-[#4b5f08]">
-            {state.invoices.filter((i) => i.status === "paid").length} paid invoice(s)
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[#e7e7e2] bg-white p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#66665f]">
-            <span>Awaiting Payment</span>
-            <img src="/dashboard/glyph-awaiting.svg" alt="" className="h-4 w-4" />
-          </div>
-          <div className="mt-2 font-mono-code text-2xl font-semibold text-black">
-            {formatCurrency(awaitingCents)}
-          </div>
-          <div className="mt-1 text-[11px] text-[#777]">
-            {state.invoices.filter((i) => i.status === "sent").length} sent invoice(s)
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[#fa8e66]/45 bg-[#fa8e66]/10 p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#7b2406]">
-            <span>Overdue</span>
-            <img src="/dashboard/glyph-overdue.svg" alt="" className="h-4 w-4" />
-          </div>
-          <div className="mt-2 font-mono-code text-2xl font-semibold text-black">
-            {formatCurrency(overdueCents)}
-          </div>
-          <div className="mt-1 text-[11px] text-[#7b2406]">
-            {state.invoices.filter((i) => i.status === "overdue").length} needs follow-up
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[#e7e7e2] bg-white p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#66665f]">
-            <span>Tracked Hours</span>
-            <Clock className="h-4 w-4 text-[#66665f]" />
-          </div>
-          <div className="mt-2 font-mono-code text-2xl font-semibold text-black">
-            {formatHours(totalMinutes)}
-          </div>
-          <div className="mt-1 text-[11px] text-[#777]">
-            Goal: {formatCurrency(state.workspace.monthlyIncomeGoalCents)}/mo
-          </div>
-        </div>
-      </div>
-
-      {/* Main 2-column grid */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        {/* Left 2 cols */}
-        <div className="lg:col-span-2 space-y-5">
-          {/* Active Projects */}
-          <section className="rounded-2xl border border-[#e7e7e2] bg-white p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">Active Projects</h2>
-              <Link
-                href="/projects"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#66665f] hover:text-black"
-              >
-                View all <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {state.projects.slice(0, 3).map((proj, idx) => {
-                const client = state.clients.find((c) => c.id === proj.clientId);
-                const projTasks = state.tasks.filter((t) => t.projectId === proj.id);
-                const doneCount = projTasks.filter((t) => t.status === "done").length;
-                return (
-                  <Link
-                    key={proj.id}
-                    href={`/projects/${proj.slug}`}
-                    className="group rounded-2xl border border-[#e7e7e2] bg-[#fafaf8] p-4 hover:border-black transition flex flex-col gap-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <img
-                        src={FOLDER_ICONS[idx % FOLDER_ICONS.length]}
-                        alt=""
-                        className="h-8 w-8"
-                      />
-                      <StatusBadge value={proj.status} />
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-black group-hover:underline">
-                        {proj.name}
-                      </div>
-                      <div className="text-xs text-[#66665f]">
-                        {client?.company ?? "Internal"}
-                      </div>
-                    </div>
-                    <div className="mt-auto pt-2 flex items-center justify-between text-[11px] text-[#66665f] border-t border-[#e7e7e2]">
-                      <span>
-                        {doneCount}/{projTasks.length} tasks
-                      </span>
-                      <span className="font-mono-code">Due {proj.dueDate.slice(5)}</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Priority Tasks */}
-          <section className="rounded-2xl border border-[#e7e7e2] bg-white p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">
-                Open Tasks ({openTasks.length})
+          <div className="grid gap-4 lg:grid-cols-5">
+            {/* Left Intro Column */}
+            <div className="flex flex-col justify-between py-1 pr-2">
+              <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--app-label-primary)]">
+                Welcome to
+                <br />
+                Loopsii
               </h2>
-              <Link
-                href="/tasks"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#66665f] hover:text-black"
-              >
-                Open board <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="mt-6 flex items-center justify-between text-xs text-[var(--app-ink-subtle)]">
+                <span>Let&apos;s get started</span>
+                <span className="font-mono-code font-medium text-[var(--app-ink-muted)]">
+                  {completedSteps}/4
+                </span>
+              </div>
             </div>
-            <div className="divide-y divide-[#f0f0eb]">
-              {openTasks.slice(0, 6).map((task) => {
-                const proj = state.projects.find((p) => p.id === task.projectId);
-                return (
-                  <div
-                    key={task.id}
-                    className="flex items-center justify-between gap-3 py-2.5"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <button
-                        onClick={() => markTaskDone(task.id)}
-                        className="text-[#999] hover:text-black shrink-0"
-                        title="Mark done"
-                      >
-                        <CheckCircle2 className="h-4.5 w-4.5" />
-                      </button>
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-black flex items-center gap-2">
-                          <span>{task.title}</span>
-                          {task.isChangeRequest && (
-                            <span className="rounded bg-[#fa8e66]/25 px-1.5 py-0.5 text-[10px] font-semibold text-[#7b2406]">
-                              Scope CR
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-[#777]">
-                          {proj?.name} {task.dueDate ? `· Due ${task.dueDate}` : ""}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <StatusBadge value={task.priority} />
-                      <button
-                        onClick={() =>
-                          startTimer({
-                            projectId: task.projectId,
-                            taskId: task.id,
-                            description: task.title,
-                          })
-                        }
-                        className="rounded-lg p-1.5 text-[#666] hover:bg-[#c4f041]/40 hover:text-black"
-                        title="Start timer for task"
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
 
-        {/* Right column */}
-        <div className="space-y-5">
-          {/* Live Timer Card */}
-          <section className="rounded-2xl border border-[#e7e7e2] bg-white p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-[#66665f]">
-                Focus Timer
-              </span>
-              <span className="font-mono-code text-xs text-[#777]">
-                {state.activeTimer ? "LIVE" : "IDLE"}
-              </span>
+            {/* 4 Onboarding Action Cards */}
+            <div className="flex flex-col justify-between rounded-xl border border-dashed border-[var(--app-border-strong)] p-4 min-h-[146px]">
+              <div className="text-[13.5px] font-medium leading-snug text-[var(--app-label-primary)]">
+                Connect Google Calendar
+              </div>
+              <div className="mt-6 flex items-center justify-between gap-2">
+                <GlyphAsterisk className="h-7 w-7 text-[var(--app-ink-subtle)]/70" />
+                <Link
+                  href="/settings/calendars"
+                  className="inline-flex h-[32px] items-center rounded-full bg-[#dff760] px-4 text-xs font-semibold text-[#1b1715] hover:bg-[#c6e22f] transition"
+                >
+                  {calendarConnected ? "Connected" : "Connect"}
+                </Link>
+              </div>
             </div>
-            <div className="font-mono-code text-4xl font-semibold tracking-tight text-black">
-              {formatDuration(elapsedSeconds)}
+
+            <div className="flex flex-col justify-between rounded-xl border border-dashed border-[var(--app-border-strong)] p-4 min-h-[146px]">
+              <div className="text-[13.5px] font-medium leading-snug text-[var(--app-label-primary)]">
+                Create your first client
+              </div>
+              <div className="mt-6 flex items-center justify-between gap-2">
+                <GlyphArch className="h-7 w-9 text-[var(--app-ink-subtle)]/70" />
+                <button
+                  onClick={() => setQuickCreateModal("client")}
+                  className="inline-flex h-[32px] items-center rounded-full bg-[#dff760] px-4 text-xs font-semibold text-[#1b1715] hover:bg-[#c6e22f] transition"
+                >
+                  Create
+                </button>
+              </div>
             </div>
-            <p className="text-xs text-[#66665f]">
-              {state.activeTimer
-                ? state.activeTimer.description
-                : "Click play to start tracking billable hours."}
-            </p>
+
+            <div className="flex flex-col justify-between rounded-xl border border-dashed border-[var(--app-border-strong)] p-4 min-h-[146px]">
+              <div className="text-[13.5px] font-medium leading-snug text-[var(--app-label-primary)]">
+                Create your first project
+              </div>
+              <div className="mt-6 flex items-center justify-between gap-2">
+                <GlyphPulse className="h-7 w-10 text-[var(--app-ink-subtle)]/70" />
+                <button
+                  onClick={() => setQuickCreateModal("project")}
+                  className="inline-flex h-[32px] items-center rounded-full bg-[#dff760] px-4 text-xs font-semibold text-[#1b1715] hover:bg-[#c6e22f] transition"
+                >
+                  Create
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-dashed border-[var(--app-border-strong)] p-4 min-h-[146px]">
+              <div className="pr-5 text-[13.5px] font-medium leading-snug text-[var(--app-label-primary)]">
+                Install Loopsii for Windows{" "}
+                <span className="ml-1 inline-block rounded bg-[var(--app-surface-raised)] px-1.5 py-0.5 text-[10px] font-normal text-[var(--app-ink-subtle)]">
+                  Beta
+                </span>
+              </div>
+              <div className="mt-6 flex items-center justify-between gap-2">
+                <GlyphCrescents className="h-7 w-9 text-[var(--app-ink-subtle)]/70" />
+                <Link
+                  href="/settings/apps"
+                  className="inline-flex h-[32px] items-center rounded-full bg-[#dff760] px-4 text-xs font-semibold text-[#1b1715] hover:bg-[#c6e22f] transition"
+                >
+                  Get
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Middle 3-Card Row */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Card 1: Time tracker (with stippled lime gradient) */}
+        <section className="lg:col-span-3 relative overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 flex flex-col justify-between min-h-[210px] loopsii-stipple-lime">
+          <div className="flex items-center justify-between gap-2 relative z-10">
+            <span className="text-xs font-medium text-[var(--app-ink-subtle)]">
+              Time tracker
+            </span>
+            <select
+              value={selectedProjectId}
+              onChange={(e) => {
+                if (e.target.value === "__new__") {
+                  setQuickCreateModal("project");
+                  return;
+                }
+                setSelectedProjectId(e.target.value);
+              }}
+              aria-label="Project"
+              className="max-w-[130px] rounded-lg bg-transparent text-xs font-medium text-[var(--app-ink-muted)] outline-none cursor-pointer"
+            >
+              <option value="" className="bg-[var(--app-surface)]">
+                No project
+              </option>
+              {state.projects.map((p) => (
+                <option key={p.id} value={p.id} className="bg-[var(--app-surface)]">
+                  {p.name}
+                </option>
+              ))}
+              <option value="__new__" className="bg-[var(--app-surface)]">
+                + New project
+              </option>
+            </select>
+          </div>
+
+          <div className="relative z-10 pt-8">
             {state.activeTimer ? (
               <button
                 onClick={stopTimer}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-black py-2 text-xs font-semibold text-white"
+                className="flex items-center gap-2.5 group cursor-pointer"
               >
-                <Square className="h-3.5 w-3.5 fill-white" /> Stop &amp; Save Entry
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dff760] text-[#1b1715]">
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </span>
+                <span className="font-mono-code text-2xl font-semibold tracking-tight text-[var(--app-label-primary)]">
+                  {formatDuration(elapsedSeconds)}
+                </span>
               </button>
             ) : (
               <button
                 onClick={() =>
                   startTimer({
-                    projectId: state.projects[0]?.id ?? "",
-                    description: "Deep work session",
+                    projectId: selectedProjectId || state.projects[0]?.id || "",
+                    description: "Focus session",
                   })
                 }
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c4f041] py-2 text-xs font-semibold text-black"
+                className="flex items-center gap-2.5 group cursor-pointer"
               >
-                <Play className="h-3.5 w-3.5 fill-black" /> Start Timer
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#dff760] text-[#1b1715] group-hover:bg-[#c6e22f] transition">
+                  <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                </span>
+                <span className="text-[26px] font-semibold tracking-[-0.03em] text-[var(--app-label-primary)]">
+                  Start
+                </span>
               </button>
             )}
-          </section>
+          </div>
+        </section>
 
-          {/* Upcoming Meetings + Pre-meeting Brief */}
-          <section className="rounded-2xl border border-[#e7e7e2] bg-white p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">Upcoming Calls</h2>
-              <Link
-                href="/meetings"
-                className="text-xs font-medium text-[#66665f] hover:text-black"
-              >
-                All
-              </Link>
-            </div>
-            <div className="space-y-2.5">
-              {upcomingMeetings.map((m) => (
-                <Link
-                  key={m.id}
-                  href={`/meetings/${m.id}`}
-                  className="block rounded-xl border border-[#e7e7e2] bg-[#fafaf8] p-3 hover:border-black transition"
+        {/* Card 2: Upcoming meetings */}
+        <section className="lg:col-span-5 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 flex flex-col justify-between min-h-[210px]">
+          <div className="text-xs font-medium text-[var(--app-ink-subtle)]">
+            Upcoming meetings
+          </div>
+
+          <div className="mt-3 flex flex-1 items-stretch gap-4">
+            <div className="flex flex-col justify-start pt-1 shrink-0 min-w-[76px]">
+              <div className="flex items-start gap-1.5">
+                <span
+                  suppressHydrationWarning
+                  className="text-[40px] font-semibold leading-none tracking-[-0.04em] text-[var(--app-label-primary)]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-black truncate">
+                  {dayNum}
+                </span>
+                <div className="flex flex-col text-[11px] leading-tight text-[var(--app-ink-subtle)] pt-1">
+                  <span suppressHydrationWarning>{monthShort}</span>
+                  <span suppressHydrationWarning>{weekdayShort}</span>
+                </div>
+              </div>
+            </div>
+
+            {calendarConnected && upcomingMeetings.length > 0 ? (
+              <div className="flex-1 space-y-2 overflow-y-auto">
+                {upcomingMeetings.slice(0, 3).map((m) => (
+                  <Link
+                    key={m.id}
+                    href={`/meetings/${m.id}`}
+                    className="block rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2 hover:border-[#dff760]/60 transition"
+                  >
+                    <div className="truncate text-xs font-semibold text-[var(--app-label-primary)]">
                       {m.title}
+                    </div>
+                    <div className="text-[11px] text-[var(--app-ink-subtle)] line-clamp-1">
+                      {m.brief || "Meeting brief ready"}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--app-border-strong)] p-4 text-center gap-2.5">
+                <span className="flex h-7 w-12 items-center justify-center rounded-full bg-[var(--app-surface-raised)] text-[var(--app-ink-subtle)]">
+                  <LoopGlyph className="h-3.5 w-6" />
+                </span>
+                <p className="max-w-[190px] text-[12px] leading-snug text-[var(--app-ink-subtle)]">
+                  Connect your calendar to see upcoming calls
+                </p>
+                <Link
+                  href="/settings/calendars"
+                  className="inline-flex h-[30px] items-center rounded-full border border-[var(--app-border-strong)] bg-[var(--app-surface-raised)] px-3.5 text-[11.5px] font-medium text-[var(--app-label-primary)] hover:bg-[var(--app-surface-hover)] transition"
+                >
+                  Connect calendar
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Card 3: Total this month + Dot Heatmap */}
+        <section className="lg:col-span-4 rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] p-4 flex flex-col justify-between min-h-[210px]">
+          <div className="text-xs font-medium text-[var(--app-ink-subtle)]">
+            Total this month
+          </div>
+
+          <div className="mt-3 flex flex-1 items-end justify-between gap-4">
+            <div>
+              <div className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-[var(--app-label-primary)]">
+                {activeDaysCount}
+              </div>
+              <div className="mt-1 text-xs text-[var(--app-ink-subtle)]">
+                {activeDaysCount === 1 ? "activity" : "activities"}
+              </div>
+            </div>
+
+            <div className="space-y-1.5" aria-label="Activity this month">
+              <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-medium text-[var(--app-ink-subtle)]">
+                {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                  <span key={`${d}-${i}`}>{d}</span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {monthGrid.map((cell, i) => {
+                  if (!cell.iso) {
+                    return <span key={i} className="h-[18px] w-[18px]" />;
+                  }
+                  const secs = trackedByDay.get(cell.iso) ?? 0;
+                  const hrs = Math.floor(secs / 3600);
+                  const mins = Math.round((secs % 3600) / 60);
+                  const label = secs
+                    ? `${cell.iso}: ${hrs > 0 ? `${hrs}h ` : ""}${mins}m tracked`
+                    : `${cell.iso}: No activity`;
+                  const isToday = cell.iso === now.toISOString().slice(0, 10);
+                  return (
+                    <span
+                      key={cell.iso}
+                      title={label}
+                      className="h-[18px] w-[18px] rounded-full transition"
+                      style={{
+                        background:
+                          secs >= 7200
+                            ? "var(--app-dot-active)"
+                            : secs > 0
+                            ? "rgba(214,214,214,0.55)"
+                            : isToday
+                            ? "transparent"
+                            : "var(--app-dot-empty)",
+                        border:
+                          isToday && secs === 0
+                            ? "1px dashed var(--app-border-strong)"
+                            : undefined,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Bottom Section: Recent recordings */}
+      <section className="space-y-3 pt-1">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--app-label-primary)]">
+            Recent recordings
+          </h2>
+          {state.recordings.length > 0 && (
+            <Link
+              href="/recordings"
+              className="text-xs font-medium text-[var(--app-ink-subtle)] hover:text-[var(--app-label-primary)]"
+            >
+              View all
+            </Link>
+          )}
+        </div>
+
+        {state.recordings.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--app-border-strong)] py-12 px-4 text-center space-y-1.5">
+            <div className="text-sm font-medium text-[var(--app-label-primary)]">
+              No recent recordings
+            </div>
+            <p className="text-xs text-[var(--app-ink-subtle)]">
+              Your screen and meeting recordings will appear here
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {state.recordings.slice(0, 6).map((rec) => {
+              const proj = state.projects.find((p) => p.id === rec.projectId);
+              return (
+                <Link
+                  key={rec.id}
+                  href={`/recordings/${rec.id}`}
+                  className="group rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface-secondary)] overflow-hidden hover:border-[var(--app-border-strong)] transition"
+                >
+                  <div className="h-24 bg-[#1a1a1a] flex items-center justify-center relative">
+                    <Video className="h-6 w-6 text-[#dff760]" />
+                    <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-2 py-0.5 font-mono-code text-[10.5px] text-white">
+                      {formatDuration(rec.durationSeconds)}
                     </span>
-                    <Calendar className="h-3.5 w-3.5 text-[#666] shrink-0" />
                   </div>
-                  <div className="mt-1 text-[11px] text-[#66665f] line-clamp-2">
-                    {m.brief || "Pre-meeting brief ready."}
+                  <div className="p-3.5 space-y-0.5">
+                    <div className="text-xs font-semibold text-[var(--app-label-primary)] truncate group-hover:underline">
+                      {rec.title}
+                    </div>
+                    <div className="text-[11px] text-[var(--app-ink-subtle)]">
+                      {proj?.name ?? "Workspace"} · {rec.kind}
+                    </div>
                   </div>
                 </Link>
-              ))}
-            </div>
-          </section>
-
-          {/* Recent Activity */}
-          <section className="rounded-2xl border border-[#e7e7e2] bg-white p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">Recent Activity</h2>
-              <Link
-                href="/activity"
-                className="text-xs font-medium text-[#66665f] hover:text-black"
-              >
-                Feed
-              </Link>
-            </div>
-            <div className="space-y-2.5">
-              {state.activityEvents.slice(0, 5).map((ev) => (
-                <div key={ev.id} className="text-xs text-[#444] leading-snug">
-                  <span className="font-semibold text-black">{ev.actorName}</span>{" "}
-                  {ev.verb}{" "}
-                  <span className="font-medium text-black">{ev.targetTitle}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

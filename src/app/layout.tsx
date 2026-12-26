@@ -11,14 +11,29 @@ export const metadata: Metadata = {
   },
 };
 
+const themeInitScript = `
+try {
+  const pref = localStorage.getItem('loopsii-theme') || 'dark';
+  const resolved = pref === 'system'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : pref;
+  document.documentElement.setAttribute('data-theme', resolved);
+} catch (e) {
+  document.documentElement.setAttribute('data-theme', 'dark');
+}
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased selection:bg-[#c4f041] selection:text-black">
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="antialiased selection:bg-[#dff760] selection:text-[#1b1715]">
         {children}
       </body>
     </html>

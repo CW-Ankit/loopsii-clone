@@ -39,36 +39,58 @@
     U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* ─── Loopsii Design System Tokens ─── */
+/* ─── Loopsii Live Design System Tokens (Light = :root) ─── */
 :root {
-  --font-title: "Saans VF", Arial, sans-serif;
-  --font-body: "Saans VF", Arial, sans-serif;
+  --font-title: "Saans VF", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: "Saans VF", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-hand: "Caveat VF", Arial, sans-serif;
+  --font-code: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Brand Palette */
-  --color-main: #c4f041;
+  /* Live Loopsii Light Palette */
+  --color-lime: #dff760;
+  --color-lime-strong: #c6e22f;
+  --color-accent: #dff760;
+  --color-accent-light: #f2f9cc;
+  --color-on-accent: #1b1715;
+  --color-ink: #1b1715;
+  --color-main: #dff760;
   --color-lime-light: #e0f661;
-  --color-coral: #fa8e66;
+  --color-coral: #f03a23;
   --color-apricot: #f3bd77;
-  --color-sky: #bce6fa;
+  --color-sky: #ddf3fd;
   --color-steel: #9ec3d5;
   --color-sage: #aac2aa;
-  --color-grey: #f0f0f0;
-  --color-dark-grey: #c5c5c5;
+  --color-sage-bright: #d3dfd3;
+  --color-success: #51bd4f;
+  --color-error: #f03a23;
+  --color-grey: #efefef;
+  --color-dark-grey: #cfcfcf;
   --color-black: #000000;
   --color-white: #ffffff;
 
-  /* App Surface Tokens */
-  --app-bg: #f6f6f4;
+  /* App Surface Tokens (Light) */
+  --app-shell-bg: #efefef;
+  --app-bg: #efefef;
   --app-surface: #ffffff;
-  --app-surface-subtle: #fafaf8;
-  --app-surface-hover: #f2f2ee;
-  --app-border: #e7e7e2;
-  --app-border-strong: #d4d4cc;
-  --app-ink: #111111;
-  --app-ink-muted: #66665f;
-  --app-ink-subtle: #8f8f86;
+  --app-surface-secondary: #f7f7f7;
+  --app-surface-tertiary: #efefef;
+  --app-surface-raised: #f7f7f7;
+  --app-surface-subtle: #f7f7f7;
+  --app-surface-hover: #e2e2e2;
+  --app-sidebar-active: #e2e2e2;
+  --app-border: #e7e7e7;
+  --app-border-strong: #cfcfcf;
+  --app-ink: #0c0c0c;
+  --app-label-primary: #000000;
+  --app-ink-muted: #3d3d3d;
+  --app-ink-subtle: #6e6e6e;
+  --app-button-ink: #151515;
+  --app-dot-empty: #e2e2e2;
+  --app-dot-active: #222222;
+  --app-card-active-bg: #222222;
+  --app-card-active-ink: #ffffff;
+  --app-accent-text: #4d6200;
 
   /* Easing */
   --ease: 0.8s cubic-bezier(0.84, 0, 0.16, 1);
@@ -77,15 +99,47 @@
   --color-ease: 0.4s ease-out;
 }
 
+/* ─── Loopsii Live Dark Theme ([data-theme="dark"]) ─── */
+[data-theme="dark"] {
+  --color-accent: #dff760;
+  --color-accent-light: #333a16;
+  --color-on-accent: #1b1715;
+  --color-lime: #dff760;
+  --color-lime-strong: #c6e22f;
+
+  --app-shell-bg: #222222;
+  --app-bg: #222222;
+  --app-surface: #323232;
+  --app-surface-secondary: #2a2a2a;
+  --app-surface-tertiary: #222222;
+  --app-surface-raised: #353535;
+  --app-surface-subtle: #2a2a2a;
+  --app-surface-hover: #474747;
+  --app-sidebar-active: #474747;
+  --app-border: #4d4d4d;
+  --app-border-strong: #5e5e5e;
+  --app-ink: #fafafa;
+  --app-label-primary: #ffffff;
+  --app-ink-muted: #d6d6d6;
+  --app-ink-subtle: #a2a2a2;
+  --app-button-ink: #151515;
+  --app-dot-empty: #3d3d3d;
+  --app-dot-active: #d6d6d6;
+  --app-card-active-bg: #d6d6d6;
+  --app-card-active-ink: #1b1715;
+  --app-accent-text: #dff760;
+}
+
 @theme inline {
   --font-sans: var(--font-body);
   --font-hand: var(--font-hand);
-  --font-mono: var(--font-mono);
-  --color-lime-main: #c4f041;
+  --font-mono: var(--font-code);
+  --color-lime-main: #dff760;
   --color-lime-light: #e0f661;
-  --color-coral: #fa8e66;
+  --color-lime-strong: #c6e22f;
+  --color-coral: #f03a23;
   --color-apricot: #f3bd77;
-  --color-sky: #bce6fa;
+  --color-sky: #ddf3fd;
   --color-steel: #9ec3d5;
   --color-sage: #aac2aa;
 }
@@ -94,7 +148,7 @@ html,
 body {
   font-family: var(--font-body);
   color: var(--app-ink);
-  background: var(--color-white);
+  background: var(--app-shell-bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -104,7 +158,75 @@ body {
 }
 
 .font-mono-code {
-  font-family: var(--font-mono);
+  font-family: var(--font-code);
+}
+
+/* Signature Stippled Lime Particle Gradient for Time Tracker card */
+.loopsii-stipple-lime {
+  position: relative;
+}
+.loopsii-stipple-lime::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(rgba(223, 247, 96, 0.36) 1px, transparent 1.2px),
+    radial-gradient(rgba(198, 226, 47, 0.24) 1px, transparent 1.2px),
+    linear-gradient(145deg, rgba(223, 247, 96, 0.16) 0%, transparent 55%);
+  background-size: 6px 6px, 9px 9px, 100% 100%;
+  background-position: 0 0, 3px 4px, 0 0;
+  -webkit-mask-image: radial-gradient(110% 85% at 15% 88%, #000 0%, rgba(0, 0, 0, 0.5) 45%, transparent 80%);
+  mask-image: radial-gradient(110% 85% at 15% 88%, #000 0%, rgba(0, 0, 0, 0.5) 45%, transparent 80%);
+}
+
+/* Hide promo card on short laptop/split-pane viewports so all 7 nav items stay visible */
+@media (max-height: 750px) {
+  .loopsii-sidebar-promo {
+    display: none;
+  }
+}
+
+/* Signature Split Lime CTA (round play icon overlapped with pill) */
+.loopsii-split-cta {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+.loopsii-split-cta .loopsii-split-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background: var(--color-lime);
+  color: var(--color-on-accent);
+  position: relative;
+  z-index: 2;
+  transition: transform 0.2s ease;
+}
+.loopsii-split-cta .loopsii-split-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 16px 0 18px;
+  margin-left: -8px;
+  border-radius: 9999px;
+  background: var(--color-lime);
+  color: var(--color-on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+}
+.loopsii-split-cta:hover .loopsii-split-circle {
+  transform: translateX(-2px);
+}
+.loopsii-split-cta:hover .loopsii-split-pill,
+.loopsii-split-cta:hover .loopsii-split-circle {
+  background: var(--color-lime-strong);
 }
 
 /* Custom subtle scrollbars */
@@ -116,11 +238,11 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d8d8d0;
+  background: var(--app-border-strong);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #bebeb4;
+  background: var(--app-ink-subtle);
 }
 
 /* Invoice / Document Print Styles */
@@ -138,5 +260,7 @@ body {
     margin: 0 !important;
     padding: 0 !important;
     max-width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
   }
 }
