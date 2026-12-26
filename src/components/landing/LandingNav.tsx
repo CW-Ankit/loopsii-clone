@@ -57,7 +57,13 @@ export function LandingNav() {
           </a>
         </nav>
 
-        <div className="relative z-10 shrink-0">
+        <div className="relative z-10 shrink-0 flex items-center gap-3 sm:gap-5">
+          <Link
+            href="/login"
+            className="hidden sm:inline-block text-[max(12px,calc(16*var(--lp-s)))] font-medium tracking-[-0.02em] hover:font-bold transition-all duration-150 whitespace-nowrap"
+          >
+            Log in
+          </Link>
           <LoopsiiButton href="/sign-up" size={compact ? "sm" : "md"}>
             Sign up for free
           </LoopsiiButton>

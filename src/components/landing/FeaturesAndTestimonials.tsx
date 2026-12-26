@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { FeatureGeoIcon } from "./LoopsiiSvg";
 
@@ -98,6 +98,13 @@ const TESTIMONIALS = [
 export function FeaturesAndTestimonials() {
   const [activeIdx, setActiveIdx] = useState(0);
 
+  useEffect(() => {
+    for (const t of TESTIMONIALS) {
+      const img = new Image();
+      img.src = t.avatar;
+    }
+  }, []);
+
   const prev = () => setActiveIdx((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length);
   const next = () => setActiveIdx((i) => (i + 1) % TESTIMONIALS.length);
 
@@ -189,7 +196,7 @@ export function FeaturesAndTestimonials() {
               aria-label={`View testimonial from ${prevItem.name}`}
             >
               <div className="flex items-center gap-3">
-                <img src={prevItem.avatar} alt="" className="w-10 h-10 rounded-full object-cover grayscale" />
+                <img src={prevItem.avatar} alt="" loading="eager" decoding="async" className="w-10 h-10 rounded-full object-cover grayscale" />
                 <div>
                   <div className="text-[13px] font-semibold">{prevItem.name}</div>
                   <div className="text-[11px]">{prevItem.role}</div>
@@ -206,6 +213,8 @@ export function FeaturesAndTestimonials() {
                 <img
                   src={current.avatar}
                   alt={current.name}
+                  loading="eager"
+                  decoding="async"
                   className="w-12 h-12 rounded-full object-cover border border-black/10"
                 />
                 <div>
@@ -234,7 +243,7 @@ export function FeaturesAndTestimonials() {
               aria-label={`View testimonial from ${nextItem.name}`}
             >
               <div className="flex items-center gap-3">
-                <img src={nextItem.avatar} alt="" className="w-10 h-10 rounded-full object-cover grayscale" />
+                <img src={nextItem.avatar} alt="" loading="eager" decoding="async" className="w-10 h-10 rounded-full object-cover grayscale" />
                 <div>
                   <div className="text-[13px] font-semibold">{nextItem.name}</div>
                   <div className="text-[11px]">{nextItem.role}</div>

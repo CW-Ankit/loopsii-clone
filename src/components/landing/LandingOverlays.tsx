@@ -78,7 +78,7 @@ export function LandingOverlays() {
 
       {showCookies && (
         <div
-          role="dialog"
+          role="region"
           aria-label="Cookie notice"
           className="fixed bottom-4 left-4 z-50 flex items-center gap-3 rounded-full border border-black/20 bg-white/95 backdrop-blur-md px-4 py-2.5 shadow-lg text-[12px] text-black"
         >

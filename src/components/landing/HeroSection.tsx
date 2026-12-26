@@ -80,7 +80,7 @@ export function HeroSection() {
 
   return (
     <section
-      className="relative flex flex-col justify-between pt-[calc(140*var(--lp-s))] md:min-h-[100lvh]"
+      className="relative flex flex-col justify-between pt-[calc(140*var(--lp-s))] lg:min-h-[100lvh]"
       style={{ backgroundColor: "var(--lp-grey)" }}
     >
       {/* Top headline + subhead row */}
@@ -110,7 +110,7 @@ export function HeroSection() {
       </div>
 
       {/* Bottom framed geometric mosaic stage */}
-      <div className="relative flex-1 flex items-end pt-[calc(110*var(--lp-s))] pb-[calc(58*var(--lp-s))]">
+      <div className="relative flex-1 flex items-center lg:items-end pt-[calc(44*var(--lp-s))] lg:pt-[calc(88*var(--lp-s))] pb-[calc(44*var(--lp-s))] lg:pb-[calc(58*var(--lp-s))]">
         {/* Vertical guide lines spanning full bottom frame */}
         <div
           className="hidden md:block absolute top-0 bottom-0 w-px bg-black/20 pointer-events-none"

@@ -45,7 +45,7 @@
 @media (max-width: 1023px) {
   .lp-root {
     --lp-container-ideal: 768;
-    --lp-container-min: 768px;
+    --lp-container-min: 320px;
     --lp-container-max: 1023px;
     --lp-sh: var(--lp-s);
     --lp-px: calc(28 * var(--lp-s));
@@ -55,7 +55,7 @@
 @media (max-width: 767px) {
   .lp-root {
     --lp-container-ideal: 768;
-    --lp-container-min: 480px;
+    --lp-container-min: 320px;
     --lp-container-max: 767px;
   }
 }

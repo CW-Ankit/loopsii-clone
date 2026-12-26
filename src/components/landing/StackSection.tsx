@@ -205,13 +205,15 @@ export function StackSection() {
                 {RING_PILLS.map((pill) => {
                   const rad = (pill.angle * Math.PI) / 180;
                   const r = 40;
+                  const left = Math.round((50 + Math.cos(rad) * r) * 1000) / 1000;
+                  const top = Math.round((50 + Math.sin(rad) * r) * 1000) / 1000;
                   return (
                     <span
                       key={pill.label}
                       className="absolute rounded-full bg-white px-3.5 py-1.5 text-[12px] font-medium text-black shadow-sm border border-black/6"
                       style={{
-                        left: `${50 + Math.cos(rad) * r}%`,
-                        top: `${50 + Math.sin(rad) * r}%`,
+                        left: `${left}%`,
+                        top: `${top}%`,
                         transform: "translate(-50%, -50%)",
                       }}
                     >

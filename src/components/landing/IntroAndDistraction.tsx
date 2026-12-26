@@ -74,8 +74,8 @@ export function IntroAndDistraction() {
                 {ORBIT_TILES.map((tile, i) => {
                   const rad = (tile.angle * Math.PI) / 180;
                   const radiusPct = 38;
-                  const left = 50 + Math.cos(rad) * radiusPct;
-                  const top = 50 + Math.sin(rad) * radiusPct;
+                  const left = Math.round((50 + Math.cos(rad) * radiusPct) * 1000) / 1000;
+                  const top = Math.round((50 + Math.sin(rad) * radiusPct) * 1000) / 1000;
                   const Icon = tile.icon;
                   return (
                     <div

@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
-import { ArrowDiag, LoopsiiButton } from "./LoopsiiSvg";
+import { ArrowDiag, LoopsiiButton, LoopsiiWordmark } from "./LoopsiiSvg";
 
 const PRICING_FEATURES = [
   "Unlimited projects, clients & time tracking",
@@ -200,13 +200,17 @@ function WaitlistClock() {
           const rad = ((deg - 90) * Math.PI) / 180;
           const rOuter = 47.5;
           const rInner = isMajor ? 42.5 : 45;
+          const x1 = Math.round((50 + Math.cos(rad) * rOuter) * 1000) / 1000;
+          const y1 = Math.round((50 + Math.sin(rad) * rOuter) * 1000) / 1000;
+          const x2 = Math.round((50 + Math.cos(rad) * rInner) * 1000) / 1000;
+          const y2 = Math.round((50 + Math.sin(rad) * rInner) * 1000) / 1000;
           return (
             <line
               key={i}
-              x1={50 + Math.cos(rad) * rOuter}
-              y1={50 + Math.sin(rad) * rOuter}
-              x2={50 + Math.cos(rad) * rInner}
-              y2={50 + Math.sin(rad) * rInner}
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
               stroke="#000"
               strokeWidth={isMajor ? 0.9 : 0.4}
             />
@@ -687,6 +691,51 @@ export function PricingRoadmapWaitlistFaqOutro() {
 
         <PixelFreelancerCanvas />
       </section>
+
+      {/* ─── Footer ─── */}
+      <footer className="relative bg-[#f0f0f0] border-t border-black/15">
+        <div className="lp-container py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+            <Link
+              href="/"
+              className="block w-[92px] text-black shrink-0"
+              aria-label="Loopsii"
+            >
+              <LoopsiiWordmark />
+            </Link>
+            <p className="text-[12.5px] text-black/55">
+              © 2026 Loopsii. The all-in-one app for freelancers.
+            </p>
+          </div>
+
+          <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] font-medium text-black/75">
+            <a href="#why-loopsii" className="hover:text-black transition">
+              Why Loopsii
+            </a>
+            <a href="#features" className="hover:text-black transition">
+              Features
+            </a>
+            <a href="#pricing" className="hover:text-black transition">
+              Pricing
+            </a>
+            <Link href="/connect" className="hover:text-black transition">
+              AI connector
+            </Link>
+            <Link href="/terms" className="hover:text-black transition">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/privacy" className="hover:text-black transition">
+              Privacy Policy
+            </Link>
+            <Link href="/login" className="hover:text-black transition">
+              Log in
+            </Link>
+            <Link href="/sign-up" className="font-semibold text-black hover:opacity-70 transition">
+              Sign up for free
+            </Link>
+          </nav>
+        </div>
+      </footer>
     </>
   );
 }
