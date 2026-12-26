@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState } from "@/lib/store";
 import type { DealItem, DealStage } from "@/lib/types";
 import { makeToken } from "@/lib/utils";
 
@@ -43,21 +44,26 @@ const DEFAULT_DEALS: DealItem[] = [
 ];
 
 export async function GET() {
-  const s = getState();
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const s = await loadWorkspaceState(session.workspaceId);
   if (!s.deals) {
-    mutateState((st) => {
+    await mutateWorkspaceState(session.workspaceId, (st) => {
       if (!st.deals) st.deals = DEFAULT_DEALS;
     });
+    return NextResponse.json(DEFAULT_DEALS);
   }
-  return NextResponse.json(getState().deals ?? DEFAULT_DEALS);
+  return NextResponse.json(s.deals);
 }
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const title = String(body?.title ?? "").trim();
   if (!title) return NextResponse.json({ error: "Title required" }, { status: 400 });
 
-  const deal = mutateState((s) => {
+  const { result: deal } = await mutateWorkspaceState(session.workspaceId, (s) => {
     if (!s.deals) s.deals = DEFAULT_DEALS;
     const item: DealItem = {
       id: makeToken("deal"),
@@ -76,7 +82,7 @@ export async function POST(req: NextRequest) {
       verb: "added deal to pipeline",
       targetType: "deal",
       targetTitle: `${item.company} · ${item.title}`,
-      href: "/pipeline",
+      href: "/income",
     });
     return item;
   });

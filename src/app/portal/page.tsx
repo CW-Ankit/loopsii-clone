@@ -1,13 +1,17 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
-import { getState } from "@/lib/store";
+import { getSession } from "@/lib/auth";
+import { loadWorkspaceState } from "@/lib/store";
 import { BrandMark } from "@/components/BrandMark";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export const dynamic = "force-dynamic";
 
-export default function PortalHomePage() {
-  const state = getState();
+export default async function PortalHomePage() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const state = await loadWorkspaceState(session.workspaceId);
   const visibleProjects = state.projects.filter((p) => p.portalEnabled);
 
   return (

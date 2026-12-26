@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState, pushOutboxEmail } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState, pushOutboxEmail } from "@/lib/store";
 import { formatCurrency } from "@/lib/utils";
 
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  const inv = getState().invoices.find((i) => i.id === id);
+  const s = await loadWorkspaceState(session.workspaceId);
+  const inv = s.invoices.find((i) => i.id === id);
   if (!inv) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(inv);
 }
@@ -16,9 +20,11 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const updated = mutateState((s) => {
+  const { result: updated } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const idx = s.invoices.findIndex((i) => i.id === id);
     if (idx === -1) return null;
     const prev = s.invoices[idx];
@@ -65,8 +71,10 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  mutateState((s) => {
+  await mutateWorkspaceState(session.workspaceId, (s) => {
     s.invoices = s.invoices.filter((i) => i.id !== id);
   });
   return NextResponse.json({ ok: true });

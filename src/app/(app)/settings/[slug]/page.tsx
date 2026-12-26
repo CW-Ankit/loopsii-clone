@@ -307,7 +307,19 @@ export default function SettingsSlugPage() {
                       <div className="font-medium">Log out everywhere</div>
                       <div className="text-[var(--app-ink-subtle)]">Ends every session of your account — other browsers and the desktop app included. Log out in the sidebar only ends this one.</div>
                     </div>
-                    <button onClick={() => notify("All other sessions cleared (simulated)")} className="shrink-0 rounded-full border border-[var(--app-border-strong)] px-3.5 py-1.5 font-medium">Log out everywhere</button>
+                    <button
+                      onClick={async () => {
+                        await fetch("/api/auth/logout", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ everywhere: true }),
+                        });
+                        router.push("/login");
+                      }}
+                      className="shrink-0 rounded-full border border-[var(--app-border-strong)] px-3.5 py-1.5 font-medium"
+                    >
+                      Log out everywhere
+                    </button>
                   </div>
                 </div>
 
@@ -971,13 +983,17 @@ export default function SettingsSlugPage() {
                 <div className="flex justify-end pt-2">
                   <button
                     onClick={async () => {
-                      await fetch("/api/state", {
+                      const res = await fetch("/api/state", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ action: "reset" }),
                       });
-                      await refresh();
-                      notify("Reset requested (sign in required)");
+                      if (res.ok) {
+                        await refresh();
+                        notify("Workspace reset to sample data", "success");
+                      } else {
+                        notify("Failed to reset workspace", "error");
+                      }
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[var(--app-border)] px-3 py-1.5 text-[11px] text-[var(--app-ink-subtle)] hover:text-[var(--app-label-primary)]"
                   >

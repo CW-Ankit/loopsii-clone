@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Video } from "lucide-react";
-import { getState } from "@/lib/store";
+import { getSession } from "@/lib/auth";
+import { loadWorkspaceState, resolveWorkspaceByShareToken } from "@/lib/store";
 import { formatDuration } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +13,13 @@ export default async function RecordingTokenPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const state = getState();
-  const st = state.shareTokens.find((t) => t.token === token);
+  const resolved = await resolveWorkspaceByShareToken(token);
+  const session = await getSession();
+  const wsId = resolved?.workspaceId ?? session?.workspaceId;
+  if (!wsId) redirect("/login");
+  const state = await loadWorkspaceState(wsId);
   const rec =
-    state.recordings.find((r) => r.id === st?.targetId) ?? state.recordings[0];
+    state.recordings.find((r) => r.id === resolved?.targetId) ?? state.recordings[0];
 
   return (
     <div className="space-y-6 max-w-4xl">

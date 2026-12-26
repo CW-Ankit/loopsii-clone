@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import {
+  loadWorkspaceState,
+  mutateWorkspaceState,
+  registerApiKeyDb,
+  revokeApiKeyDb,
+  updateUserProfileDb,
+} from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function GET() {
-  const s = getState();
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const s = await loadWorkspaceState(session.workspaceId);
   return NextResponse.json({
     user: s.user,
     workspace: s.workspace,
@@ -15,8 +24,29 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  const result = mutateState((s) => {
+
+  // Handle DB-backed API key creation/revocation before updating workspace JSON
+  let createdKeyInfo: { id: string; prefix: string; secret: string; name: string } | null = null;
+  if (body?.createApiKeyName) {
+    const rawName = String(body.createApiKeyName).trim();
+    const secret = `lps_live_${makeToken("k").replace("k_", "")}${makeToken("s").replace("s_", "")}`;
+    const reg = await registerApiKeyDb(session.workspaceId, rawName, secret);
+    createdKeyInfo = { ...reg, secret, name: rawName };
+  }
+  if (body?.revokeApiKeyId) {
+    await revokeApiKeyDb(session.workspaceId, String(body.revokeApiKeyId));
+  }
+  if (body?.user && (body.user.name || body.user.email)) {
+    await updateUserProfileDb(session.userId, {
+      name: body.user.name ? String(body.user.name) : undefined,
+      email: body.user.email ? String(body.user.email) : undefined,
+    });
+  }
+
+  const { result } = await mutateWorkspaceState(session.workspaceId, (s) => {
     if (body?.workspace) {
       s.workspace = { ...s.workspace, ...body.workspace };
     }
@@ -45,23 +75,24 @@ export async function PATCH(req: NextRequest) {
     if (body?.removeGlossaryId) {
       s.glossaryTerms = s.glossaryTerms.filter((g) => g.id !== body.removeGlossaryId);
     }
-    if (body?.createApiKeyName) {
-      const secret = `lps_live_${makeToken("k").replace("k_", "")}`;
+    if (createdKeyInfo) {
       s.apiKeys.unshift({
-        id: makeToken("key"),
-        name: String(body.createApiKeyName),
-        prefix: `${secret.slice(0, 14)}...${secret.slice(-4)}`,
+        id: createdKeyInfo.id,
+        name: createdKeyInfo.name,
+        prefix: createdKeyInfo.prefix,
         lastUsedAt: null,
         createdAt: new Date().toISOString(),
       });
-      return { createdKey: secret, workspace: s.workspace, apiKeys: s.apiKeys };
+      return { createdKey: createdKeyInfo.secret, workspace: s.workspace, apiKeys: s.apiKeys };
     }
     if (body?.revokeApiKeyId) {
       s.apiKeys = s.apiKeys.filter((k) => k.id !== body.revokeApiKeyId);
     }
     if (body?.importCsvTasks && Array.isArray(body.importCsvTasks)) {
       const projectId = String(body.importProjectId ?? s.projects[0]?.id ?? "");
-      const existingTitles = new Set(s.tasks.map((t) => `${t.projectId}::${t.title.toLowerCase().trim()}`));
+      const existingTitles = new Set(
+        s.tasks.map((t) => `${t.projectId}::${t.title.toLowerCase().trim()}`)
+      );
       let added = 0;
       let skipped = 0;
       for (const row of body.importCsvTasks as Array<{ title?: string; priority?: string }>) {
@@ -200,5 +231,6 @@ export async function PATCH(req: NextRequest) {
       connectors: s.connectors,
     };
   });
+
   return NextResponse.json(result);
 }

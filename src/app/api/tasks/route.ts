@@ -1,23 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function GET(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const projectId = req.nextUrl.searchParams.get("projectId");
-  const tasks = getState().tasks;
+  const s = await loadWorkspaceState(session.workspaceId);
   return NextResponse.json(
-    projectId ? tasks.filter((t) => t.projectId === projectId) : tasks
+    projectId ? s.tasks.filter((t) => t.projectId === projectId) : s.tasks
   );
 }
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const title = String(body?.title ?? "").trim();
   const projectId = String(body?.projectId ?? "").trim();
   if (!title) {
     return NextResponse.json({ error: "Task title is required" }, { status: 400 });
   }
-  const task = mutateState((s) => {
+  const { result: task } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const resolvedProjectId = projectId || s.projects[0]?.id || "";
     const item = {
       id: makeToken("task"),

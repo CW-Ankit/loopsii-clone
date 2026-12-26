@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { mutateWorkspaceState } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  const item = mutateState((s) => {
+  const { result: item } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const today = new Date().toISOString().slice(0, 10);
     const later = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
     const phase = {
@@ -24,9 +27,11 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const id = String(body?.id ?? "");
-  const updated = mutateState((s) => {
+  const { result: updated } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const idx = s.phases.findIndex((p) => p.id === id);
     if (idx === -1) return null;
     s.phases[idx] = { ...s.phases[idx], ...body, id };

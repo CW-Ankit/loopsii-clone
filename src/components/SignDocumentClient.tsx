@@ -8,7 +8,13 @@ import { SignaturePad } from "./SignaturePad";
 import { StatusBadge } from "./StatusBadge";
 import { formatCurrency } from "@/lib/utils";
 
-export function SignDocumentClient({ initialDoc }: { initialDoc: DocumentItem }) {
+export function SignDocumentClient({
+  initialDoc,
+  shareToken,
+}: {
+  initialDoc: DocumentItem;
+  shareToken?: string;
+}) {
   const [doc, setDoc] = useState(initialDoc);
   const [name, setName] = useState("");
   const [sig, setSig] = useState<string | null>(null);
@@ -22,7 +28,7 @@ export function SignDocumentClient({ initialDoc }: { initialDoc: DocumentItem })
       const res = await fetch(`/api/documents/${doc.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ signedBy: name, signatureDataUrl: sig }),
+        body: JSON.stringify({ signedBy: name, signatureDataUrl: sig, shareToken }),
       });
       if (res.ok) {
         setDoc(await res.json());

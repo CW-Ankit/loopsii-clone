@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { getState } from "@/lib/store";
+import { getSession } from "@/lib/auth";
+import { loadWorkspaceState } from "@/lib/store";
 import { BrandMark } from "@/components/BrandMark";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatCurrency } from "@/lib/utils";
@@ -12,8 +14,10 @@ export default async function PortalProjectDocPage({
 }: {
   params: Promise<{ id: string; docId: string }>;
 }) {
+  const session = await getSession();
+  if (!session) redirect("/login");
   const { id, docId } = await params;
-  const state = getState();
+  const state = await loadWorkspaceState(session.workspaceId);
   const doc = state.documents.find((d) => d.id === docId);
 
   return (

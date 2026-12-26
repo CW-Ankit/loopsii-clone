@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function GET() {
-  return NextResponse.json(getState().recordings);
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const s = await loadWorkspaceState(session.workspaceId);
+  return NextResponse.json(s.recordings);
 }
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  const item = mutateState((s) => {
+  const { result: item } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const r = {
       id: makeToken("rec"),
       projectId: body?.projectId || null,

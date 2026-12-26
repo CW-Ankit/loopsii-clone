@@ -13,16 +13,23 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const login = async (mode: "login" | "demo") => {
     setBusy(true);
+    setErrorMsg(null);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode, email, password }),
       });
-      if (res.ok) router.push("/dashboard");
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        router.push("/dashboard");
+      } else {
+        setErrorMsg(data.error ?? "Unable to sign in.");
+      }
     } finally {
       setBusy(false);
     }
@@ -161,6 +168,12 @@ export default function LoginPage() {
             <Sparkles className="h-3.5 w-3.5" /> Enter Demo Workspace (Instant)
           </button>
         </form>
+
+        {errorMsg && (
+          <div className="rounded-xl border border-[#f03a23]/50 bg-[#f03a23]/10 p-3 text-xs font-medium text-[#ff7966]">
+            {errorMsg}
+          </div>
+        )}
 
         {notice && (
           <div className="rounded-xl border border-[#dff760]/40 bg-[#dff760]/10 p-3 text-xs text-[var(--app-label-primary)] break-all">

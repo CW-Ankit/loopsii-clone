@@ -1,18 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function GET(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const projectId = req.nextUrl.searchParams.get("projectId");
-  const list = getState().deliverables;
-  return NextResponse.json(projectId ? list.filter((d) => d.projectId === projectId) : list);
+  const s = await loadWorkspaceState(session.workspaceId);
+  return NextResponse.json(
+    projectId ? s.deliverables.filter((d) => d.projectId === projectId) : s.deliverables
+  );
 }
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const title = String(body?.title ?? "").trim();
   if (!title) return NextResponse.json({ error: "Title required" }, { status: 400 });
-  const item = mutateState((s) => {
+  const { result: item } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const d = {
       id: makeToken("del"),
       projectId: String(body?.projectId ?? s.projects[0]?.id ?? ""),

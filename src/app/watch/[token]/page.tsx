@@ -1,5 +1,5 @@
 import { Video } from "lucide-react";
-import { getState } from "@/lib/store";
+import { loadWorkspaceState, resolveWorkspaceByShareToken } from "@/lib/store";
 import { BrandMark } from "@/components/BrandMark";
 import { formatDuration } from "@/lib/utils";
 
@@ -11,10 +11,13 @@ export default async function WatchTokenPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const state = getState();
-  const st = state.shareTokens.find((t) => t.token === token);
+  const resolved = await resolveWorkspaceByShareToken(token);
+  if (!resolved) {
+    return <div className="p-10 text-center text-sm">Invalid or expired recording link.</div>;
+  }
+  const state = await loadWorkspaceState(resolved.workspaceId);
   const rec =
-    state.recordings.find((r) => r.id === st?.targetId) ?? state.recordings[0];
+    state.recordings.find((r) => r.id === resolved.targetId) ?? state.recordings[0];
 
   return (
     <div className="min-h-screen bg-[#f6f6f4] p-6 md:p-10">

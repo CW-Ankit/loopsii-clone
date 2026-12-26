@@ -1,20 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { logActivity, mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { logActivity, mutateWorkspaceState } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
   const body = await req.json().catch(() => ({}));
-  const updated = mutateState((s) => {
+  const { result: updated } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const idx = s.tasks.findIndex((t) => t.id === id);
     if (idx === -1) return null;
     const prev = s.tasks[idx];
     const next = { ...prev };
 
-    // Handle subtask & comment mutations cleanly
     if (body?.addSubtask) {
       next.subtasks = [
         ...(prev.subtasks ?? []),
@@ -85,8 +87,10 @@ export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { id } = await params;
-  mutateState((s) => {
+  await mutateWorkspaceState(session.workspaceId, (s) => {
     s.tasks = s.tasks.filter((t) => t.id !== id);
   });
   return NextResponse.json({ ok: true });

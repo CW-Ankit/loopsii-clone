@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState, pushOutboxEmail } from "@/lib/store";
+import { verifyMcpAuth } from "@/lib/auth";
+import {
+  indexShareToken,
+  loadWorkspaceState,
+  logActivity,
+  mutateWorkspaceState,
+  pushOutboxEmail,
+} from "@/lib/store";
 import { formatCurrency, makeToken, slugify } from "@/lib/utils";
 import type { TaskStatus } from "@/lib/types";
 
@@ -7,138 +14,61 @@ const TOOLS = [
   {
     name: "search_workspace",
     description: "Search across clients, projects, tasks, documents, and meetings in Loopsii.",
-    inputSchema: {
-      type: "object",
-      properties: { query: { type: "string" } },
-      required: ["query"],
-    },
+    inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
   },
-  {
-    name: "list_clients",
-    description: "List all clients in the workspace.",
-    inputSchema: { type: "object", properties: {} },
-  },
+  { name: "list_clients", description: "List all clients in the workspace.", inputSchema: { type: "object", properties: {} } },
   {
     name: "create_client",
     description: "Create a new client profile.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        name: { type: "string" },
-        company: { type: "string" },
-        email: { type: "string" },
-      },
-      required: ["name"],
-    },
+    inputSchema: { type: "object", properties: { name: { type: "string" }, company: { type: "string" }, email: { type: "string" } }, required: ["name"] },
   },
-  {
-    name: "list_projects",
-    description: "List all active projects in the workspace.",
-    inputSchema: { type: "object", properties: {} },
-  },
+  { name: "list_projects", description: "List all active projects in the workspace.", inputSchema: { type: "object", properties: {} } },
   {
     name: "create_project",
     description: "Create a new project.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        name: { type: "string" },
-        clientId: { type: "string" },
-        description: { type: "string" },
-      },
-      required: ["name"],
-    },
+    inputSchema: { type: "object", properties: { name: { type: "string" }, clientId: { type: "string" }, description: { type: "string" } }, required: ["name"] },
   },
   {
     name: "list_tasks",
     description: "List tasks, optionally filtered by projectId or status.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        projectId: { type: "string" },
-        status: { type: "string" },
-      },
-    },
+    inputSchema: { type: "object", properties: { projectId: { type: "string" }, status: { type: "string" } } },
   },
   {
     name: "create_task",
     description: "Create a new task inside a project.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        title: { type: "string" },
-        projectId: { type: "string" },
-        priority: { type: "string" },
-      },
-      required: ["title"],
-    },
+    inputSchema: { type: "object", properties: { title: { type: "string" }, projectId: { type: "string" }, priority: { type: "string" } }, required: ["title"] },
   },
   {
     name: "update_task_status",
     description: "Move a task to backlog, todo, in_progress, review, or done.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        taskId: { type: "string" },
-        status: { type: "string" },
-      },
-      required: ["taskId", "status"],
-    },
+    inputSchema: { type: "object", properties: { taskId: { type: "string" }, status: { type: "string" } }, required: ["taskId", "status"] },
   },
   {
     name: "start_timer",
     description: "Start the live workspace focus timer for a project/task.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        projectId: { type: "string" },
-        description: { type: "string" },
-      },
-    },
+    inputSchema: { type: "object", properties: { projectId: { type: "string" }, description: { type: "string" } } },
   },
-  {
-    name: "stop_timer",
-    description: "Stop the running timer and save it as a billable time entry.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "get_meeting_notes",
-    description: "Read summaries, action items, pre-meeting briefs, and transcripts.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "list_invoices",
-    description: "List invoices with status and total amounts.",
-    inputSchema: { type: "object", properties: {} },
-  },
+  { name: "stop_timer", description: "Stop the running timer and save it as a billable time entry.", inputSchema: { type: "object", properties: {} } },
+  { name: "get_meeting_notes", description: "Read summaries, action items, pre-meeting briefs, and transcripts.", inputSchema: { type: "object", properties: {} } },
+  { name: "list_invoices", description: "List invoices with status and total amounts.", inputSchema: { type: "object", properties: {} } },
   {
     name: "delete_task",
     description: "Delete a task (requires in-app human confirmation).",
-    inputSchema: {
-      type: "object",
-      properties: { taskId: { type: "string" } },
-      required: ["taskId"],
-    },
+    inputSchema: { type: "object", properties: { taskId: { type: "string" } }, required: ["taskId"] },
   },
   {
     name: "update_invoice_status",
     description: "Change an invoice status (requires in-app human confirmation).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        invoiceId: { type: "string" },
-        status: { type: "string" },
-      },
-      required: ["invoiceId", "status"],
-    },
+    inputSchema: { type: "object", properties: { invoiceId: { type: "string" }, status: { type: "string" } }, required: ["invoiceId", "status"] },
   },
 ];
 
 export async function GET() {
   return NextResponse.json({
     name: "loopsii-mcp",
-    version: "1.1.0",
+    version: "1.2.0",
     transport: "streamable-http",
+    auth: "bearer-api-key-or-session",
     tools: TOOLS,
   });
 }
@@ -161,23 +91,29 @@ export async function POST(req: NextRequest) {
       result: {
         protocolVersion: "2025-03-26",
         capabilities: { tools: {} },
-        serverInfo: { name: "loopsii-mcp", version: "1.1.0" },
+        serverInfo: { name: "loopsii-mcp", version: "1.2.0" },
       },
     });
   }
 
   if (method === "tools/list") {
-    return NextResponse.json({
-      jsonrpc: "2.0",
-      id,
-      result: { tools: TOOLS },
-    });
+    return NextResponse.json({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
+  }
+
+  // Require real session cookie OR valid SHA-256 hashed Bearer API key for all tool executions
+  const session = await verifyMcpAuth(req);
+  if (!session) {
+    return NextResponse.json(
+      { jsonrpc: "2.0", id, error: { code: -32001, message: "Unauthorized: pass a valid API key via Authorization: Bearer <key> or sign in." } },
+      { status: 401 }
+    );
   }
 
   if (method === "tools/call") {
     const toolName = params?.name;
     const args = params?.arguments ?? {};
-    const state = getState();
+    const wsId = session.workspaceId;
+    const state = await loadWorkspaceState(wsId);
     let payload: unknown;
 
     switch (toolName) {
@@ -195,7 +131,7 @@ export async function POST(req: NextRequest) {
         payload = state.clients;
         break;
       case "create_client": {
-        payload = mutateState((s) => {
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           const item = {
             id: makeToken("cli"),
             name: String(args.name),
@@ -204,7 +140,7 @@ export async function POST(req: NextRequest) {
             phone: "",
             website: "",
             status: "active" as const,
-            color: "#c4f041",
+            color: "#dff760",
             notes: "Created via MCP",
             hourlyRateCents: s.workspace.defaultHourlyRateCents,
             createdAt: new Date().toISOString(),
@@ -213,13 +149,14 @@ export async function POST(req: NextRequest) {
           logActivity(s, { verb: "created client via MCP", targetType: "client", targetTitle: item.company });
           return item;
         });
+        payload = result;
         break;
       }
       case "list_projects":
         payload = state.projects;
         break;
       case "create_project": {
-        payload = mutateState((s) => {
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           const name = String(args.name);
           const now = new Date();
           const item = {
@@ -242,6 +179,7 @@ export async function POST(req: NextRequest) {
           logActivity(s, { projectId: item.id, verb: "created project via MCP", targetType: "project", targetTitle: item.name });
           return item;
         });
+        payload = result;
         break;
       }
       case "list_tasks":
@@ -252,7 +190,7 @@ export async function POST(req: NextRequest) {
         );
         break;
       case "create_task": {
-        payload = mutateState((s) => {
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           const item = {
             id: makeToken("task"),
             projectId: String(args.projectId ?? s.projects[0]?.id ?? ""),
@@ -271,19 +209,21 @@ export async function POST(req: NextRequest) {
           s.tasks.unshift(item);
           return item;
         });
+        payload = result;
         break;
       }
       case "update_task_status": {
-        payload = mutateState((s) => {
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           const idx = s.tasks.findIndex((t) => t.id === args.taskId);
           if (idx === -1) return { error: "Task not found" };
           s.tasks[idx] = { ...s.tasks[idx], status: String(args.status) as TaskStatus };
           return s.tasks[idx];
         });
+        payload = result;
         break;
       }
       case "start_timer": {
-        payload = mutateState((s) => {
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           s.activeTimer = {
             projectId: String(args.projectId ?? s.projects[0]?.id ?? ""),
             taskId: null,
@@ -292,10 +232,11 @@ export async function POST(req: NextRequest) {
           };
           return s.activeTimer;
         });
+        payload = result;
         break;
       }
       case "stop_timer": {
-        payload = mutateState((s) => {
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           if (!s.activeTimer) return { message: "No active timer running" };
           const started = new Date(s.activeTimer.startedAt);
           const ended = new Date();
@@ -316,6 +257,7 @@ export async function POST(req: NextRequest) {
           s.activeTimer = null;
           return entry;
         });
+        payload = result;
         break;
       }
       case "get_meeting_notes":
@@ -344,9 +286,9 @@ export async function POST(req: NextRequest) {
           payload = { error: "Task not found" };
           break;
         }
-        payload = mutateState((s) => {
-          const token = makeToken("cfm");
-          const summary = `Delete task "${task.title}"`;
+        const token = makeToken("cfm");
+        const summary = `Delete task "${task.title}"`;
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           if (!s.pendingConfirmations) s.pendingConfirmations = [];
           s.pendingConfirmations.unshift({
             token,
@@ -364,6 +306,8 @@ export async function POST(req: NextRequest) {
           });
           return { requiresConfirmation: true, token, confirmUrl: `/confirm/${token}`, summary };
         });
+        await indexShareToken({ workspaceId: wsId, token, kind: "confirm", targetId: task.id, label: summary });
+        payload = result;
         break;
       }
       case "update_invoice_status": {
@@ -372,9 +316,9 @@ export async function POST(req: NextRequest) {
           payload = { error: "Invoice not found" };
           break;
         }
-        payload = mutateState((s) => {
-          const token = makeToken("cfm");
-          const summary = `Mark invoice ${inv.number} as ${String(args.status)}`;
+        const token = makeToken("cfm");
+        const summary = `Mark invoice ${inv.number} as ${String(args.status)}`;
+        const { result } = await mutateWorkspaceState(wsId, (s) => {
           if (!s.pendingConfirmations) s.pendingConfirmations = [];
           s.pendingConfirmations.unshift({
             token,
@@ -392,6 +336,8 @@ export async function POST(req: NextRequest) {
           });
           return { requiresConfirmation: true, token, confirmUrl: `/confirm/${token}`, summary };
         });
+        await indexShareToken({ workspaceId: wsId, token, kind: "confirm", targetId: inv.id, label: summary });
+        payload = result;
         break;
       }
       default:

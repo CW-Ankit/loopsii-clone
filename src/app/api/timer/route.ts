@@ -1,17 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState, saveStateToNeon } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function GET() {
-  return NextResponse.json({ activeTimer: getState().activeTimer });
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const state = await loadWorkspaceState(session.workspaceId);
+  return NextResponse.json({ activeTimer: state.activeTimer });
 }
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const action = String(body?.action ?? "start");
 
   if (action === "stop") {
-    const result = mutateState((s) => {
+    const { result } = await mutateWorkspaceState(session.workspaceId, (s) => {
       if (!s.activeTimer) return { activeTimer: null, entry: null };
       const started = new Date(s.activeTimer.startedAt);
       const ended = new Date();
@@ -45,20 +51,17 @@ export async function POST(req: NextRequest) {
       });
       return { activeTimer: null, entry };
     });
-    await saveStateToNeon(getState());
     return NextResponse.json(result);
   }
 
   if (action === "discard") {
-    mutateState((s) => {
+    await mutateWorkspaceState(session.workspaceId, (s) => {
       s.activeTimer = null;
     });
-    await saveStateToNeon(getState());
     return NextResponse.json({ activeTimer: null });
   }
 
-  // start
-  const timer = mutateState((s) => {
+  const { result: timer } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const projectId = String(body?.projectId ?? s.projects[0]?.id ?? "");
     const active = {
       projectId,
@@ -69,6 +72,5 @@ export async function POST(req: NextRequest) {
     s.activeTimer = active;
     return active;
   });
-  await saveStateToNeon(getState());
   return NextResponse.json({ activeTimer: timer });
 }

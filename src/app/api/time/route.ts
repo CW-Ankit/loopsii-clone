@@ -1,15 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState } from "@/lib/store";
 import { makeToken } from "@/lib/utils";
 
 export async function GET() {
-  return NextResponse.json(getState().timeEntries);
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const state = await loadWorkspaceState(session.workspaceId);
+  return NextResponse.json(state.timeEntries);
 }
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const minutes = Math.max(1, Number(body?.minutes ?? 60));
-  const entry = mutateState((s) => {
+  const { result: entry } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const projectId = String(body?.projectId ?? s.projects[0]?.id ?? "");
     const proj = s.projects.find((p) => p.id === projectId);
     const ended = new Date();
@@ -33,7 +39,7 @@ export async function POST(req: NextRequest) {
       verb: `logged ${minutes}m`,
       targetType: "time",
       targetTitle: item.description,
-      href: "/time",
+      href: "/activity",
     });
     return item;
   });
@@ -41,9 +47,11 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const id = req.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
-  mutateState((s) => {
+  await mutateWorkspaceState(session.workspaceId, (s) => {
     s.timeEntries = s.timeEntries.filter((e) => e.id !== id);
   });
   return NextResponse.json({ ok: true });

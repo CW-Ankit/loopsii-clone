@@ -1,15 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getState, logActivity, mutateState, pushOutboxEmail } from "@/lib/store";
+import { requireApiSession } from "@/lib/auth";
+import { loadWorkspaceState, logActivity, mutateWorkspaceState, pushOutboxEmail } from "@/lib/store";
 import { makeToken, formatCurrency } from "@/lib/utils";
 import type { InvoiceLineItem } from "@/lib/types";
 
 export async function GET() {
-  return NextResponse.json(getState().invoices);
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const s = await loadWorkspaceState(session.workspaceId);
+  return NextResponse.json(s.invoices);
 }
 
 export async function POST(req: NextRequest) {
+  const session = await requireApiSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  const invoice = mutateState((s) => {
+  const { result: invoice } = await mutateWorkspaceState(session.workspaceId, (s) => {
     const rawItems = Array.isArray(body?.lineItems) ? body.lineItems : [];
     const lineItems: InvoiceLineItem[] = rawItems.map(
       (item: { description?: string; quantity?: number; unitPriceCents?: number }) => {
@@ -54,7 +60,6 @@ export async function POST(req: NextRequest) {
     };
     s.invoices.unshift(inv);
 
-    // Mark selected time entries as invoiced
     if (Array.isArray(body?.timeEntryIds)) {
       const idSet = new Set<string>(body.timeEntryIds);
       s.timeEntries = s.timeEntries.map((te) =>

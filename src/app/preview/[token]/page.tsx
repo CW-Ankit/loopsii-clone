@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getState } from "@/lib/store";
+import { loadWorkspaceState, resolveWorkspaceByShareToken } from "@/lib/store";
 import { BrandMark } from "@/components/BrandMark";
 import { StatusBadge } from "@/components/StatusBadge";
 import { formatCurrency } from "@/lib/utils";
@@ -12,10 +12,13 @@ export default async function PreviewTokenPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const state = getState();
-  const st = state.shareTokens.find((t) => t.token === token);
+  const resolved = await resolveWorkspaceByShareToken(token);
+  if (!resolved) {
+    return <div className="p-10 text-center text-sm">Invalid or expired preview link.</div>;
+  }
+  const state = await loadWorkspaceState(resolved.workspaceId);
   const doc =
-    state.documents.find((d) => d.id === st?.targetId) ?? state.documents[0];
+    state.documents.find((d) => d.id === resolved.targetId) ?? state.documents[0];
 
   return (
     <div className="min-h-screen bg-[#f6f6f4] p-6 md:p-10">

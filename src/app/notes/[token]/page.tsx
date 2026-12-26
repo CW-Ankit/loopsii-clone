@@ -1,5 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
-import { getState } from "@/lib/store";
+import { loadWorkspaceState, resolveWorkspaceByShareToken } from "@/lib/store";
 import { BrandMark } from "@/components/BrandMark";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +10,13 @@ export default async function NotesTokenPage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const state = getState();
-  const st = state.shareTokens.find((t) => t.token === token);
+  const resolved = await resolveWorkspaceByShareToken(token);
+  if (!resolved) {
+    return <div className="p-10 text-center text-sm">Invalid or expired notes link.</div>;
+  }
+  const state = await loadWorkspaceState(resolved.workspaceId);
   const meeting =
-    state.meetings.find((m) => m.id === st?.targetId) ?? state.meetings[0];
+    state.meetings.find((m) => m.id === resolved.targetId) ?? state.meetings[0];
 
   return (
     <div className="min-h-screen bg-[#f6f6f4] p-6 md:p-10">
